@@ -2,8 +2,10 @@ module BoseFermiLerch
 
 import SpecialFunctions: zeta, gamma, loggamma
 using QuadGK
+import Arblib
 
 include("asymptotics.jl")
+include("complex_lerch.jl")
 
 export bose, fermi, lerch
 
@@ -21,10 +23,6 @@ function check_branch_cut(z, b)
     if isreal(z) && real(z) >= exp(b)
         throw(DomainError(z, "z lies on the branch cut [exp(b), Inf) of the incomplete Lerch integral"))
     end
-end
-
-function check_shift(a)
-    real(a) > zero(real(a)) || throw(DomainError(a, "shift a must have positive real part"))
 end
 
 function check_rtol(rtol)
@@ -173,7 +171,7 @@ function lerch_complete_real_integral(z, s, a; rtol = 1e-8)
 end
 
 """
-    lerch(z, s, a, b; rtol=1e-8)
+    lerch(z, s, a, b=0; rtol=1e-8)
 
 Evaluate the upper incomplete Lerch transcendent
 
@@ -181,22 +179,23 @@ Evaluate the upper incomplete Lerch transcendent
 \\Phi(z,s,a,b)=\\frac{1}{\\Gamma(s)}\\int_b^\\infty \\frac{t^{s-1}e^{-at}}{1-ze^{-t}}\\,dt.
 ```
 
-The implementation uses a hybrid backend: a gamma-series path where it is broadly
-valid and benchmark-favoured, a dedicated asymptotic patch for the complete
-real positive near-`z = 1` `a = 1` regime, a direct real-axis integral for the
-complete negative-real regime that stabilizes Fermi-Dirac evaluations at large
-fugacity, a large-order complete polylog path, and the contour integral as a
-robust fallback. For `b > 0`, the
-incomplete function is evaluated as the complete value minus the finite-interval
-correction on `[0, b]`, except for the narrow real interval `1 < z < exp(b)`
-where the incomplete integral is valid but the complete principal branch sits
-on its cut, so the upper integral is evaluated directly.
+For complex orders, shifts and cutoffs the function uses the principal powers.
+For nonzero `b` continue from the horizontal ray `t = b + u`, `u ≥ 0`.
+Exclude negative real cutoffs, nonpositive integer shifts and poles on the ray
+(`z*exp(-b) ∈ [1,∞)`). At `b = 0` the function uses the complete principal
+branch, with the Hurwitz zeta value at `z = 1` away from its pole.
+
+The real gas regimes retain their series, asymptotic and quadrature methods.
+The general complex evaluator uses Arb's complete Lerch function, or finite
+contour integration and a bounded incomplete-gamma series for a nonzero cutoff.
 """
-function lerch(z, s, a, b; rtol = 1e-8)
-    check_order(s)
-    check_lower_limit(b)
-    check_shift(a)
+function lerch(z, s, a, b = 0; rtol = 1e-8)
     check_rtol(rtol)
+    if !isreal(s) || !isreal(a) || !isreal(b) || !(real(s) > 0 && real(a) > 0)
+        return complex_lerch(z, s, a, b, rtol)
+    end
+    s, a, b = real(s), real(a), real(b)
+    check_lower_limit(b)
 
     if b == 0
         if _should_use_complete_z1_real_asymptotic(z, s, a)
@@ -209,7 +208,7 @@ function lerch(z, s, a, b; rtol = 1e-8)
             return isreal(z) ? one(float(real(z))) : one(complex(z))
         end
 
-        if should_use_series(z, s)
+        if should_use_series(z, s) && (isreal(z) || s < 150)
             return lerch_series(z, s, a, b; rtol = rtol)
         end
 
@@ -223,6 +222,9 @@ function lerch(z, s, a, b; rtol = 1e-8)
         if should_use_real_integral(z)
             return lerch_complete_real_integral(z, s, a; rtol = rtol)
         end
+        if !isreal(z)
+            return complex_lerch(z, s, a, b, rtol)
+        end
         return lerch_complete_contour(z, s, a; rtol = rtol)
     end
 
@@ -235,8 +237,12 @@ function lerch(z, s, a, b; rtol = 1e-8)
         return lerch_series(z, s, a, b; rtol = rtol)
     end
 
-    if should_use_series(z, s)
+    if should_use_series(z, s) && (isreal(z) || s < 150)
         return lerch_series(z, s, a, b; rtol = rtol)
+    end
+
+    if !isreal(z)
+        return complex_lerch(z, s, a, b, rtol)
     end
 
     # For real 1 < z < exp(b), the incomplete integral is regular because the pole

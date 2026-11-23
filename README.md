@@ -13,26 +13,32 @@ This package provides fast and robust evaluation of the upper incomplete Lerch t
 
 ## Evaluation strategy
 
-This package aims for a robust default evaluation strategy across both real and
-complex arguments. For the complete Lerch transcendent (`b = 0`), it uses a
-hybrid map: the convergent gamma-series in the easy `|z| < 1` regime where it
-is broadly valid and typically cheapest, a dedicated Robinson-style asymptotic
-patch for the complete real positive near-`z = 1` Bose/Lerch regime with
-`a = 1`, a tolerance-aware leading-term shortcut plus a log-scaled real-axis
-integral for large positive orders in complete `a = 1` polylog cases, a direct
-real-axis integral on the negative real line to stabilize
-large-fugacity Fermi-Dirac evaluations, and a contour-integral backend in the
-spirit of [Computing the Lerch transcendent](https://fredrikj.net/blog/2022/02/computing-the-lerch-transcendent/).
-The contour method remains the robust general fallback once the easy series and
-the narrow near-`z = 1` asymptotic patch no longer apply. For the upper
-incomplete case (`b > 0`), the implementation first reuses the same series path
-when `|z| < 1` is still favourable, and otherwise combines the complete
-evaluation with a tail correction computed by adaptive quadrature.
+For thermal-gas arguments the package selects a convergent series, a near-degenerate
+Bose expansion, a large-order polylogarithm approximation, or quadrature. The
+original contour implementation follows Fredrik Johansson's [*Computing the Lerch
+transcendent*](https://fredrikj.net/blog/2022/02/computing-the-lerch-transcendent/).
 
-In practice, this gives a good tradeoff between speed and reliable evaluation,
-especially near difficult regions such as branch cuts, large fugacity, and
-complex arguments. It should also serve as a strong fallback baseline for future
-optimisation strategies.
+### Complex order, shift and cutoff
+
+`lerch(z, s, a)` evaluates the complete function. Supply a fourth argument for
+the upper incomplete function. All four arguments may be complex.
+
+```julia
+using BoseFermiLerch
+lerch(-8im, 1-im, 1+im)                   # Johansson’s branch-sensitive example
+lerch(0.4+0.3im, -1.3+0.4im, 1.1-0.3im, 0.6+0.2im; rtol=1e-12)
+```
+
+For general complex orders or shifts, complete values come from Arb's Lerch
+implementation through Arblib.jl. For nonzero complex cutoffs we define the
+branch by the horizontal ray `t = b + u`, `u ≥ 0`, with the principal power
+of `t`. The contour runs to a positive real anchor `R > log(abs(z))`, where
+the remaining tail has a convergent incomplete-gamma expansion. Evaluating
+the gamma functions at this real anchor also fixes their branches when
+continuing in `a` beyond the half-plane of convergence. A geometric bound
+encloses the series remainder. The general complex evaluator increases
+working precision until the enclosure and the final rounding satisfy `rtol`,
+and reports a convergence error if its precision or summation budget is exhausted.
 
 ## Definitions
 ### Bose-Einstein integrals
@@ -53,22 +59,6 @@ The Bose and Fermi integrals may be defined in terms of the more general upper i
 $$
 \Phi(z,s,a,b)\equiv\frac{1}{\Gamma(s)}\int_b^\infty \frac{t^{s-1}e^{-at}}{1-ze^{-t}}dt
 $$
-
-While a number of asymptotic expansions are available, to provide simple and
-robust evaluation for a wide range of arguments, this package evaluates for
-$z\in \mathbb C\backslash [e^{b},\infty)$. The practical evaluation map is:
-
-- for broad `|z| < 1` regimes, use the convergent series below
-- for complete `a = 1` polylog cases at large positive `s`, use the leading
-  term once the remaining tail is below tolerance, or a log-scaled normalized
-  integral otherwise
-- for complete negative-real arguments, use direct adaptive quadrature on the
-  real axis
-- otherwise, use the contour backend, and for `b > 0` subtract the lower-tail
-  correction
-
-This keeps the easy cases fast while preserving a robust fallback for difficult
-near-cut and complex inputs.
 
 For the complete real positive near-degenerate Bose/Lerch regime with `a = 1`,
 the package uses the asymptotic variable $\mu = \log(z)$ and the Robinson-style
@@ -96,8 +86,8 @@ $$
 
 ### Special cases 
 
-#### |z|<1
-In this case, Lerch integral can be written as the convergent series
+#### Gamma series at a positive real cutoff
+For positive real `b` and `|z| exp(-b) < 1`, the integral admits the convergent series
 
 $$ 
 \Phi(z,s,a,b)\equiv\frac{1}{\Gamma(s)}\int_b^\infty \frac{t^{s-1}e^{-at}}{1-ze^{-t}}dt=\frac{1}{\Gamma(s)}\sum_{n=0}^\infty \frac{z^n}{(a+n)^s}\Gamma(s,b(a+n))
@@ -143,8 +133,10 @@ $$
 ## Domain notes
 
 - `bose(z, s, b)` and `fermi(z, s, b)` require `s > 0` and `b >= 0`.
-- `lerch(z, s, a, b)` evaluates the principal branch away from the real branch cut `z in [exp(b), Inf)`.
-- `fermi(z, s, b)` inherits that restriction through `-z`, so it excludes real `z <= -exp(b)`.
+- For the complete Lerch function, real `z > 1` is excluded. At `z = 1` use the Hurwitz zeta continuation away from its pole at `s = 1`.
+- For a nonzero cutoff, exclude negative real `b` and the rotated cut `z exp(-b) ∈ [1,∞)`. For positive real `b` this is the familiar cut `[exp(b),∞)` in `z`. The normalized upper function vanishes at nonpositive integer orders on its regular domain.
+- The general Lerch evaluator excludes `a = 0, -1, -2, …`. Other shifts with nonpositive real part use analytic continuation in `a`, with principal powers at the positive real anchor.
+- For a real nonnegative cutoff, `fermi(z, s, b)` evaluates the Lerch function at `-z`. Its fugacity cut is on the negative real axis.
 
 ## Example
 

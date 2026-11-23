@@ -8,3 +8,5 @@ using Test
 @testset "fermi tests" begin include("fermi_tests.jl") end
 @testset "bose near one tests" begin include("test_bose_near_one.jl") end
 @testset "asymptotic tests" begin include("test_asymptotics.jl") end
+
+include("complex_lerch_tests.jl")
