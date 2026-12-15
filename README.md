@@ -9,6 +9,8 @@ The Lerch transcendent contains many special functions as particular cases inclu
 
 This package provides fast and robust evaluation of the upper incomplete Lerch transcendent for a wide range of arguments such as occurs in thermal ultra-cold gases, based on the [Lerch transcendent](https://en.wikipedia.org/wiki/Lerch_zeta_function) and its upper incomplete integral extension. 
 
+![At Hotel Lerch, the bosons (+z) ask for one room for everyone. The fermions (−z) insist on one each. “It’s the law.”](examples/hotel-lerch.webp)
+
 ![](examples/quantum_ideal_gas_figure.png)
 
 ## Evaluation strategy
