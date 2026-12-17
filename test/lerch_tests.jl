@@ -97,3 +97,15 @@ end
     end
     @test_throws DomainError lerch(exp(b), 2.0, a, b)
 end
+
+@testset "contour agreement with the defining series" begin
+    # Keep the contour comparison used in perf/regime_matrix.jl meaningful
+    # even where public calls take the series or direct quadrature path.
+    for z in (0.4, 0.85im, 0.91 + 0.1im), s in (1.5, 2.0)
+        ref = sum(z^n / (n + 1.25)^s for n in 0:500)
+        value = BoseFermiLerch.lerch_complete_contour(z, s, 1.25; rtol=1e-12)
+        @test isapprox(value, ref; rtol=1e-10)
+        @test isapprox(lerch(z, s, 1.25, 0.0; rtol=1e-12), ref; rtol=1e-10)
+    end
+    @test_throws ArgumentError BoseFermiLerch.lerch_series(0.9, 2, 1.0, 0.0; maxiter=1)
+end
