@@ -32,12 +32,19 @@ jobs:
 
       - uses: julia-actions/julia-buildpkg@v1
 
-      - uses: julia-actions/julia-runtest@v1
+      - name: Test package
+        shell: julia --project=. --color=yes {0}
         env:
           # Run the full numerical sweeps once on stable after a push to main.
           BFL_FULL_TESTS: ${{ github.event_name == 'push' && matrix.julia-version == '1' && '1' || '0' }}
-        with:
-          coverage: ${{ matrix.julia-version == '1.11' }}
+          JULIA_CHANNEL: ${{ matrix.julia-version }}
+        run: |
+          using Pkg
+          # Exercise normal optimisation on stable, including the full sweep.
+          # Keep compilation cheap for the other three compatibility jobs.
+          channel = ENV["JULIA_CHANNEL"]
+          flags = channel == "1" ? `` : `-O0`
+          Pkg.test(coverage=(channel == "1.11"), julia_args=flags)
 
       - uses: julia-actions/julia-processcoverage@v1
         if: matrix.julia-version == '1.11'
@@ -62,6 +69,14 @@ jobs:
       - name: Run examples against the checkout
         run: |
           julia --project=examples -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
-          julia --project=examples examples/plot_bose_3half.jl
-          julia --project=examples examples/quantum_ideal_gas_figure.jl
-          julia --project=examples examples/plot_bose_near_one.jl
+          # Share CairoMakie compilation while isolating each script's globals.
+          julia --project=examples -e '
+            module BosePlot
+                include("examples/plot_bose_3half.jl")
+            end
+            module IdealGasPlot
+                include("examples/quantum_ideal_gas_figure.jl")
+            end
+            module NearUnityPlot
+                include("examples/plot_bose_near_one.jl")
+            end'

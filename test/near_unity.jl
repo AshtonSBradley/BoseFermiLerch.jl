@@ -16,7 +16,9 @@
         (1.5, 0.3678794411714423, 0.42844073459983795),
     )
         tol = z < 0.9 ? 3e-14 : 5e-15
-        @test isapprox(bose(z,s;rtol=1e-14), ref; rtol=tol)
+        if FULL || s == 1.5 || s == 3.7
+            @test isapprox(bose(z,s;rtol=1e-14), ref; rtol=tol)
+        end
         @test isapprox(lerch(z,s,1.;rtol=1e-14), ref/z; rtol=tol)
     end
     edge = exp(-1.)

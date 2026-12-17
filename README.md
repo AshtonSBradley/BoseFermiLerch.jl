@@ -202,4 +202,8 @@ julia --project=. -e 'using Pkg; Pkg.test()'
 BFL_FULL_TESTS=1 julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
+For a quicker local run, reduce compilation time with
+``Pkg.test(julia_args=`-O0`)`` after `using Pkg`. This runs the same
+regression tests. Use normal optimisation for performance measurements.
+
 [Release notes](CHANGELOG.md) · [MIT licence](LICENSE)

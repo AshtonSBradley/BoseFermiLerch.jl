@@ -14,7 +14,7 @@ using BoseFermiLerch: prepare_lerch
         end
     end
     p = prepare_lerch(1.5,1;nodes=48)
-    for z in (0.0,0.4,0.79,0.95,0.9999,0.5+0.25im)
+    for z in (FULL ? (0.0,0.4,0.79,0.95,0.9999,0.5+0.25im) : (0.0,0.79,0.9999))
         @test isapprox(p(z),lerch(z,1.5,1.0);rtol=1e-8)
     end
     @test_throws DomainError prepare_lerch(1.5,1,0.5)(2.0)

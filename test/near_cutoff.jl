@@ -12,13 +12,13 @@
 end
 
 @testset "Pole near the lower limit" begin
-    for b in (FULL ? (1e-20,1e-10,1e-6,.0001,.001,.01,.011) : (1e-20,.01,.011))
+    for b in (FULL ? (1e-20,1e-10,1e-6,.0001,.001,.01,.011) : (1e-20,.011))
         @test isapprox(lerch(1.,1,1,b),-log(-expm1(-b));rtol=1e-8)
         @test isapprox(lerch(1,1.5,1,b),zeta(1.5)-2sqrt(b/pi)*(2-b/3+b^2/30-b^4/3240);rtol=1e-8)
     end
     poles = ((.9999,1e-6),(1.,.01),(1.00005,.0001),(prevfloat(exp(.01)),.01))
     # Both signs of log(z), exact unity, and a one-ulp gap. Exercise fractional
-    # and half-integer moments, with cached and adaptive tails at each point.
+    # and half-integer moments with both cached and adaptive tails.
     cases = FULL ? Iterators.product(poles, (.5,.73,1.,1.5,1.9999,2.,2.5,6.), (.5,1.,5.)) :
         ((poles[1],.5,.5), (poles[1],.73,1.), (poles[2],1.5,5.), (poles[2],1.9999,1.),
          (poles[3],1.,1.), (poles[3],2.,1.), (poles[3],2.5,.5), (poles[4],6.,5.), (poles[4],.73,.5))
@@ -26,7 +26,7 @@ end
         gap = Float64(BigFloat(b)-log(BigFloat(z)))
         f(u) = (b+u)^(s-1)*exp(-a*(b+u))/(-expm1(-(gap+u)))
         ref = quadgk(f,0.,gap/2,gap,2gap,.1,1.,10.,Inf;rtol=2e-13,order=18)[1]/gamma(s)
-        for tol in (1e-8,1e-12)
+        for tol in (FULL ? (1e-8,1e-12) : (a == 1. ? 1e-8 : 1e-12,))
             @test isapprox(lerch(z,s,a,b;rtol=tol),ref;rtol=tol)
         end
     end

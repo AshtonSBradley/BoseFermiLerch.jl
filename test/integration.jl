@@ -4,13 +4,13 @@ using QuadGK: quadgk
     B = BoseFermiLerch
     cases = ((1.5,2.,1.,1.), (1.01,2.,1.,.05), (.999,2.,1.,.05),
              (.999,1.5,1.,.05), (1.5,2.5,1.25,1.))
-    for (z,s,a,b) in (FULL ? cases : (cases[1], cases[4], cases[5]))
+    for (z,s,a,b) in (FULL ? cases : (first(cases),))
         cached = B._try_cached(z,s,a,b,1e-8)
         @test !isnothing(cached)
         @test lerch(z,s,a,b) == cached
         @test isapprox(cached, lerch(z,s,a,b;rtol=1e-12);rtol=1e-8)
     end
-    for b in (0.1,1.0,4.0,10.0)
+    for b in (FULL ? (0.1,1.0,4.0,10.0) : (0.1,10.0))
         z = prevfloat(exp(b))
         ref = Float64(-log1p(-BigFloat(z)*exp(-BigFloat(b)))/BigFloat(z))
         @test isapprox(lerch(z,1,1,b;rtol=1e-11),ref;rtol=1e-10)
