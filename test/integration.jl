@@ -2,8 +2,9 @@ using QuadGK: quadgk
 
 @testset "Optimised and adaptive evaluation agree" begin
     B = BoseFermiLerch
-    for (z,s,a,b) in ((1.5,2.,1.,1.), (1.01,2.,1.,.05), (.999,2.,1.,.05),
-                      (.999,1.5,1.,.05), (1.5,2.5,1.25,1.))
+    cases = ((1.5,2.,1.,1.), (1.01,2.,1.,.05), (.999,2.,1.,.05),
+             (.999,1.5,1.,.05), (1.5,2.5,1.25,1.))
+    for (z,s,a,b) in (FULL ? cases : (cases[1], cases[4], cases[5]))
         cached = B._try_cached(z,s,a,b,1e-8)
         @test !isnothing(cached)
         @test lerch(z,s,a,b) == cached

@@ -185,12 +185,21 @@ julia --project=examples -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()
 julia --project=examples examples/plot_bose_3half.jl
 julia --project=examples examples/quantum_ideal_gas_figure.jl
 julia --project=examples examples/plot_bose_near_one.jl
-julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
 The first two scripts write `examples/bose_3half.png` and
 `examples/quantum_ideal_gas_figure.png`. The third produces the detailed
 `fig_bose_near_one_test_results` and `fig_bose_near_one_runtime` plots
 as PDF and PNG files in `examples/figures/`.
+
+Run the default regression suite with `Pkg.test()`. It checks the method
+boundaries and compares near-unity values with independent references.
+For numerical changes or release validation, add the full parameter grids
+and 256-bit quadrature checks.
+
+```bash
+julia --project=. -e 'using Pkg; Pkg.test()'
+BFL_FULL_TESTS=1 julia --project=. -e 'using Pkg; Pkg.test()'
+```
 
 [Release notes](CHANGELOG.md) · [MIT licence](LICENSE)

@@ -11,10 +11,11 @@ using QuadGK
         (fermi, 1.0, 2.5, (1.8065890592986926e-12, 3.6778174384969134e-19)),
     )
         for (b, expected) in zip((32, 48), reference)
+            !FULL && b == 32 && continue
             @test isapprox(moment(z, s, b; rtol=1e-10), expected; rtol=1e-10, atol=0)
         end
     end
-    for b in (0.2, 8.0, 16.0, 48.0), z in (0.99, -1.0)
+    for b in (FULL ? (0.2, 8.0, 16.0, 48.0) : (0.2, 48.0)), z in (0.99, -1.0)
         @test isapprox(lerch(z, 1, 1, b; rtol=1e-11), -log1p(-z*exp(-b))/z; rtol=1e-10)
     end
     # With s=1 and a=2 the first term is exp(-2b)/2 to relative O(exp(-b)).
@@ -54,7 +55,7 @@ end
         @test isapprox(bose(zlarge, 100; rtol = 1e-10), zlarge; atol = 1e-11, rtol = 5e-13)
     end
 
-    for sverylarge in (1_500, 2_000, 10_000)
+    for sverylarge in (FULL ? (1_500, 2_000, 10_000) : (10_000,))
         @test bose(z, sverylarge; rtol = 1e-10) == z
         @test lerch(z, sverylarge, 1.0, 0; rtol = 1e-10) == 1 + 0im
         @test bose(0.7 + 0.2im, sverylarge; rtol = 1e-10) == 0.7 + 0.2im
@@ -112,7 +113,7 @@ end
     # abs(z)*exp(-b) < 0.76 here, so the omitted tail is below roundoff.
     b = 0.5
     a = 1.25 + 0.5im
-    for z in (1.0, 1.25, 0.99 + 0.2im, 0.99 - 0.2im, 0.5 + 0.1im)
+    for z in (FULL ? (1.0, 1.25, 0.99 + 0.2im, 0.99 - 0.2im, 0.5 + 0.1im) : (1.25, 0.99 + 0.2im))
         ref = sum(z^n * exp(-(a+n)*b) * (1 + (a+n)*b) / (a+n)^2 for n in 0:160)
         @test isapprox(lerch(z, 2.0, a, b; rtol=1e-12), ref; rtol=1e-10)
     end
@@ -122,7 +123,9 @@ end
 @testset "contour agreement with the defining series" begin
     # Keep the contour comparison used in perf/regime_matrix.jl meaningful
     # even where public calls take the series or direct quadrature path.
-    for z in (0.4, 0.85im, 0.91 + 0.1im), s in (1.5, 2.0)
+    cases = FULL ? Iterators.product((0.4, 0.85im, 0.91 + 0.1im), (1.5, 2.0)) :
+                   ((0.4, 1.5), (0.91 + 0.1im, 2.0))
+    for (z,s) in cases
         ref = sum(z^n / (n + 1.25)^s for n in 0:500)
         value = BoseFermiLerch.lerch_complete_contour(z, s, 1.25; rtol=1e-12)
         @test isapprox(value, ref; rtol=1e-10)

@@ -4,7 +4,7 @@ using QuadGK
 
 F0(x) = log1p(exp(x))
 
-for x in -10:10
+for x in (FULL ? (-10:10) : (-10, -1, 0, 1, 10))
     @test fermi(exp(x), 1) ≈ F0(x)
 end
 
