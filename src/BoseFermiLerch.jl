@@ -18,7 +18,7 @@ function check_lower_limit(b)
 end
 
 function check_branch_cut(z, b)
-    if isreal(z) && real(z) >= exp(b)
+    if isreal(z) && real(z) > 1 && real(z) >= exp(b)
         throw(DomainError(z, "z lies on the branch cut [exp(b), Inf) of the incomplete Lerch integral"))
     end
 end
@@ -31,8 +31,18 @@ function check_rtol(rtol)
     rtol > zero(rtol) || throw(ArgumentError("rtol must be positive"))
 end
 
-function is_valid_incomplete_real_cut_point(z, b)
-    return isreal(z) && one(real(z)) < real(z) < exp(b)
+# Integrate the tail itself to avoid subtracting two almost equal integrals.
+# For positive z, expm1 retains precision near t = log(z).
+function lerch_upper_real(z, s, a, b; rtol)
+    z, s, a, b, rtol = promote(float(z), float(s), float(a), float(b), float(rtol))
+    logz = z > 0 ? log(z) : zero(float(z))
+    norm = loggamma(s)
+    function integrand(t)
+        isinf(t) && return zero(t)
+        d = z > 0 ? -expm1(logz - t) : 1 - z * exp(-t)
+        return exp((s - 1) * log(t) - a * t - norm) / d
+    end
+    return quadgk(integrand, float(b), Inf; rtol = rtol)[1]
 end
 
 function series_cutoff(z, s)
@@ -103,7 +113,7 @@ function lerch_complete_contour(z, s, a; rtol = 1e-8)
     end
 
     if z == one(z)
-        return zeta(s, a)
+        return s == 1 ? Inf : zeta(s, a)
     end
 
     if real(a) < 2
@@ -181,16 +191,14 @@ Evaluate the upper incomplete Lerch transcendent
 \\Phi(z,s,a,b)=\\frac{1}{\\Gamma(s)}\\int_b^\\infty \\frac{t^{s-1}e^{-at}}{1-ze^{-t}}\\,dt.
 ```
 
-The implementation uses a hybrid backend: a gamma-series path where it is broadly
-valid and benchmark-favoured, a dedicated asymptotic patch for the complete
-real positive near-`z = 1` `a = 1` regime, a direct real-axis integral for the
-complete negative-real regime that stabilizes Fermi-Dirac evaluations at large
-fugacity, a large-order complete polylog path, and the contour integral as a
-robust fallback. For `b > 0`, the
-incomplete function is evaluated as the complete value minus the finite-interval
-correction on `[0, b]`, except for the narrow real interval `1 < z < exp(b)`
-where the incomplete integral is valid but the complete principal branch sits
-on its cut, so the upper integral is evaluated directly.
+Use real order `s > 0`, shift `real(a) > 0`, cutoff `b >= 0` and `rtol > 0`.
+For positive cutoffs the real cut starts at `exp(b)`. At `b = 0`, real
+`z > 1` is excluded. At `z = 1, b = 0` the integral converges for `s > 1`.
+For smaller orders the Hurwitz zeta continuation has a pole at `s = 1`.
+
+The incomplete function uses a gamma series where favourable, direct upper
+quadrature for remaining real arguments and a contour with a lower correction
+for remaining complex arguments.
 """
 function lerch(z, s, a, b; rtol = 1e-8)
     check_order(s)
@@ -200,8 +208,7 @@ function lerch(z, s, a, b; rtol = 1e-8)
 
     if b == 0
         if _should_use_complete_z1_real_asymptotic(z, s, a)
-            zr = real(z)
-            sr = real(s)
+            zr, sr, rtol = promote(float(real(z)), float(real(s)), float(rtol))
             return _lerch_complete_asymp_z1_real(zr, sr; rtol = rtol)
         end
 
@@ -228,20 +235,15 @@ function lerch(z, s, a, b; rtol = 1e-8)
 
     check_branch_cut(z, b)
 
-    # At z = 1 the complete-minus-lower decomposition inherits the complete-case
-    # endpoint singularity at t = 0, while the incomplete series is exponentially
-    # convergent for b > 0.
-    if z == one(z)
-        return lerch_series(z, s, a, b; rtol = rtol)
-    end
-
     if should_use_series(z, s)
         return lerch_series(z, s, a, b; rtol = rtol)
     end
 
-    # For real 1 < z < exp(b), the incomplete integral is regular because the pole
-    # sits below the lower limit, but the complete principal branch is on its cut.
-    if is_valid_incomplete_real_cut_point(z, b)
+    if isreal(z) && isreal(a)
+        return lerch_upper_real(real(z), s, real(a), b; rtol = rtol)
+    elseif z == one(z)
+        return lerch_series(z, s, a, b; rtol = rtol)
+    elseif isreal(z) && real(z) > 1
         return quadgk(t -> lerch_int(t, z, s, a), b, Inf; rtol = rtol)[1]
     end
 
@@ -249,7 +251,7 @@ function lerch(z, s, a, b; rtol = 1e-8)
 end
 
 """
-`bose(z, ν, y)`
+    bose(z, ν, y=0; rtol=1e-8)
 
 Evaluates the incomplete Bose-Einstein function
 
@@ -257,36 +259,39 @@ Evaluates the incomplete Bose-Einstein function
 g_\\nu(z,y)=\\frac{1}{\\Gamma(\\nu)}\\int_{y}^\\infty dx\\frac{x^{\\nu-1}}{z^{-1}e^{x}-1} = \\frac{1}{\\Gamma(\\nu)}\\sum_{k=1}^\\infty \\frac{z^k}{k^{\\nu}} \\Gamma(\\nu,ky).
 ```
 
+The series converges absolutely for `abs(z) < exp(y)`.
 When \$y=0\$, reduces to the regular Bose-Einstein function, equivalent to the polylogarithm:
 
 ```math
 g_\\nu(z,0)= g_\\nu(z)\\equiv \\text{Li}_\\nu(z).
 ```
 
-For \$z=1\$, \$y=0\$, reduces to the Riemann zeta function
+For \$z=1\$, \$y=0\$, and `ν > 1`, this reduces to the Riemann zeta function
 ```math
 g_\\nu(1,0)=\\zeta(\\nu)=\\sum_{k=1}^\\infty \\frac{1}{k^\\nu}.
 ```
-This implementation supports the principal branch away from the real branch cut
-`z in [exp(y), Inf)` and requires `ν > 0`, `y >= 0`.
+For positive fugacity and `y > 0`, require `z < exp(y)`. At `y = 0, z = 1`,
+orders below one give analytic continuation, not a finite gas density.
+Order one gives `Inf`. Require `ν > 0`, `y >= 0` and `rtol > 0`.
 """
 function bose(z, s, b = 0; rtol = 1e-8)
     check_order(s)
     check_lower_limit(b)
     check_rtol(rtol)
     if z == one(z) && b == 0
-        return zeta(s)
+        return s == 1 ? Inf : zeta(s)
     elseif s == one(s) && b == zero(b)
         return -log1p(-z)
     elseif b == zero(b) && _should_use_complete_z1_real_asymptotic(z, s, one(s))
-        return _bose_asymp_z1_real(real(z), real(s); rtol = rtol)
+        zr, sr, tol = promote(float(real(z)), float(real(s)), float(rtol))
+        return _bose_asymp_z1_real(zr, sr; rtol = tol)
     else
         return z * lerch(z, s, 1.0, b; rtol = rtol)
     end
 end
 
 """
-`fermi(z, ν, y)`
+    fermi(z, ν, y=0; rtol=1e-8)
 
 Evaluates the incomplete Fermi-Dirac function
 
@@ -294,6 +299,7 @@ Evaluates the incomplete Fermi-Dirac function
 f_\\nu(z,y)=\\frac{1}{\\Gamma(\\nu)}\\int_{y}^\\infty dx\\frac{x^{\\nu-1}}{z^{-1}e^{x}+1} = \\frac{1}{\\Gamma(\\nu)}\\sum_{k=1}^\\infty \\frac{(-1)^{k-1} z^k}{k^{\\nu}} \\Gamma(\\nu,ky).
 ```
 
+The series converges absolutely for `abs(z) < exp(y)`.
 When \$y=0\$, reduces to the regular Fermi-Dirac function:
 
 ```math
@@ -304,8 +310,8 @@ For \$z=1\$, \$y=0\$, this becomes the Dirichlet eta function
 ```math
 f_\\nu(1,0)=\\eta(\\nu)=(1-2^{1-\\nu})\\zeta(\\nu).
 ```
-This implementation supports the principal branch away from the real branch cut
-`-z in [exp(y), Inf)` and requires `ν > 0`, `y >= 0`.
+Positive fugacity is unrestricted. Require `ν > 0`, `y >= 0` and `rtol > 0`.
+The product for the eta function at order one is interpreted as its limit, `log(2)`.
 """
 function fermi(z, s, b = 0; rtol = 1e-8)
     check_order(s)

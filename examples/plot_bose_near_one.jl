@@ -1,9 +1,6 @@
-import Pkg
-Pkg.activate(temp = true)
-Pkg.add(["BoseFermiLerch", "CairoMakie", "QuadGK", "SpecialFunctions", "Chairmarks"])
-
 using BoseFermiLerch
 using CairoMakie
+using LaTeXStrings
 using Chairmarks
 using QuadGK
 using SpecialFunctions
@@ -75,7 +72,7 @@ function figure_test_results()
         for z in NEAR_ONE_Z
             ypkg = public_bose(z, s)
             yref = bose_reference(z, s)
-            push!(errs, relerr(ypkg, yref))
+            push!(errs, max(eps(Float64), relerr(ypkg, yref)))
         end
         lines!(ax_nonint, 1 .- collect(NEAR_ONE_Z), errs, label = "s = $(s)")
         scatter!(ax_nonint, 1 .- collect(NEAR_ONE_Z), errs)
@@ -98,7 +95,7 @@ function figure_test_results()
         for z in NEAR_ONE_Z
             ypkg = public_bose(z, s)
             yref = bose_reference(z, s)
-            push!(errs, relerr(ypkg, yref))
+            push!(errs, max(eps(Float64), relerr(ypkg, yref)))
         end
         lines!(ax_int, 1 .- collect(NEAR_ONE_Z), errs, label = "s = $(Int(s))")
         scatter!(ax_int, 1 .- collect(NEAR_ONE_Z), errs)
@@ -123,7 +120,7 @@ function figure_test_results()
         for z in SWITCH_Z
             ypkg = public_bose(z, s)
             yref = bose_reference(z, s)
-            push!(errs, relerr(ypkg, yref))
+            push!(errs, max(eps(Float64), relerr(ypkg, yref)))
         end
         lines!(ax_switch, collect(SWITCH_Z), errs, label = "s = $(s)")
         scatter!(ax_switch, collect(SWITCH_Z), errs)
@@ -145,7 +142,7 @@ function figure_test_results()
 
     Label(
         fig[0, :],
-        "Near-z=1 Bose public-test results",
+        "Bose accuracy near unity (errors floored at machine epsilon)",
         fontsize = 24,
         font = :bold,
         padding = (0, 0, 12, 0),

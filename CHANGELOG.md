@@ -1,0 +1,31 @@
+# Changelog
+
+## 1.0.0 (unreleased)
+
+The public API consists of `bose(z, s[, b])`, `fermi(z, s[, b])` and
+`lerch(z, s, a, b)`. All accept `rtol` as a keyword. Existing positional
+calls from 0.1.0 remain valid. Julia 1.10 is the minimum supported version.
+
+### Numerical changes since 0.1.0
+
+- Use a Robinson expansion for the complete Bose function and the corresponding
+  Lerch function near unity, including a logarithmic form at integer orders.
+- Use leading-term and log-scaled evaluations for large complete orders at unit shift.
+- Integrate real upper tails directly outside the fast series regime. This avoids
+  cancellation at large cutoffs and at high Fermi fugacity, and handles small
+  positive cutoffs at unit fugacity without a long series.
+- Return positive infinity at the complete order-one Bose and Lerch pole.
+  For orders strictly between zero and one the zeta continuation is retained.
+- Promote real inputs with the requested tolerance in the near-unity expansion
+  to handle Float32 arguments with the default tolerance.
+
+### Documentation and validation
+
+- Add cutoff thermodynamics, domain guidance and a quick start.
+- Use a separate plotting environment with the local checkout.
+- Add endpoint, small-tail and high-fugacity regression tests.
+- Refresh Chairmarks timings and tighten the optional regression limits.
+
+## 0.1.0
+
+Initial registered release.

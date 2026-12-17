@@ -64,3 +64,24 @@ end
 @test_throws DomainError lerch(0.5, 2, -1.0, 0.1)
 @test_throws DomainError lerch(0.5, 2, 1, -0.1)
 @test_throws ArgumentError lerch(0.5, 2, 1, 0.1; rtol = 0)
+
+@testset "cutoff and endpoint regressions" begin
+    @test bose(1.0, 1) == Inf
+    @test lerch(1.0, 1, 2.0, 0) == Inf
+    @test bose(1.0, 0.5) == zeta(0.5)
+    @test isapprox(bose(0.999f0, 1.5f0), bose(Float64(0.999f0), 1.5); rtol=1e-7)
+    @test isapprox(lerch(0.999f0, 1.5f0, 1, 0), lerch(Float64(0.999f0), 1.5, 1, 0); rtol=1e-7)
+    @test_throws DomainError bose(exp(0.1), 1.5, 0.1)
+    for b in (1e-6, 0.1, 40.0)
+        @test isapprox(bose(1.0, 1, b), (b < 1 ? -log(-expm1(-b)) : -log1p(-exp(-b))); rtol=1e-8)
+        @test isapprox(fermi(10.0, 1, b), log1p(10 * exp(-b)); rtol=1e-8)
+    end
+    for (f, z) in ((bose, 0.99), (fermi, 1.0))
+        # Beyond 40 kT the next term is negligible in double precision.
+        @test isapprox(f(z, 1.5, 40.0), z * gamma(1.5, 40.0) / gamma(1.5); rtol=1e-8)
+    end
+    # Independent 45-decimal quadrature of the occupation functions.
+    @test isapprox(bose(1.05, 1.5, 0.1), 2.2699706424370245; rtol=1e-8)
+    @test isapprox(bose(1.0, 1.5, 1e-6), 2.6101185907274237; rtol=1e-8)
+    @test isapprox(fermi(exp(30), 1.5, 0.1), 123.75355942854963; rtol=1e-8)
+end

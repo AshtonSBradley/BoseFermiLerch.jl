@@ -1,0 +1,7 @@
+[deps]
+BoseFermiLerch = "a6880d5c-510b-4d6a-acfa-e934188c78a6"
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+Chairmarks = "0ca39b1e-fe0b-4e98-acfc-b1656634c4de"
+LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
+QuadGK = "1fd47b50-473d-5c70-9696-f719f8f3bcdc"
+SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"

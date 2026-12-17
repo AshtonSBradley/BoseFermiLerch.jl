@@ -1,21 +1,29 @@
-# Performance Regression Harness
+# Performance checks
 
-This folder contains a small benchmark matrix for `lerch(z, s, a, b)` that probes:
+Run from the repository root with the local package dependencies installed.
+The speed harness times warm calls to `lerch(z, s, a, b)` at `rtol=1e-8`.
+The following medians are from Julia 1.12.5, Chairmarks 1.3.1 and an Intel Xeon
+Platinum 8573C. Each case has a 0.2 s sampling window. Budgets are coarse
+regression alarms in strict mode and depend on the machine.
 
-- well-damped complete values
-- complete values near `z = 1`, which now exercise the near-one asymptotic patch
-- incomplete values with small and large `b`
-- the real window `1 < z < exp(b)` where the incomplete integral is valid
-- complex complete and incomplete inputs
-- large positive-order complete polylog inputs
+| Case | Arguments | Median (μs) | Budget (μs) |
+| --- | --- | ---: | ---: |
+| `complete_well_damped` | `(0.5, 2, 1, 0)` | 0.529 | 5 |
+| `complete_near_one` | `(0.999999, 2, 1, 0)` | 0.535 | 5 |
+| `incomplete_small_b` | `(0.5, 2, 1, 0.05)` | 1.490 | 12 |
+| `incomplete_near_one_small_b` | `(0.999, 2, 1, 0.05)` | 4.617 | 80 |
+| `incomplete_just_above_one_small_b` | `(1.01, 2, 1, 0.05)` | 5.553 | 60 |
+| `incomplete_large_b` | `(0.5, 2, 1, 1)` | 1.761 | 15 |
+| `real_cut_window` | `(1.5, 2, 1, 1)` | 4.081 | 40 |
+| `fermi_complete_equiv` | `(-0.8, 2, 1, 0)` | 1.270 | 10 |
+| `complex_complete` | `(0.6 + 0.2im, 2, 1, 0)` | 1.516 | 12 |
+| `complex_incomplete` | `(0.6 + 0.2im, 2, 1, 0.5)` | 2.866 | 24 |
+| `large_order_complex` | `(-5.0 - 2.1im, 100, 1, 0)` | 0.032 | 0.3 |
+| `very_large_order_complex` | `(-5.0 - 2.1im, 2000, 1, 0)` | 0.032 | 0.3 |
 
-These timings are intended to cover the current hybrid evaluation map:
-series in broad easy `|z| < 1` regimes, direct real-axis integration for the
-complete negative-real lane, the large-order leading-term/log-scaled integral
-path for complete `a = 1` polylog inputs, and the contour backend as the general
-fallback.
-
-## Usage
+```bash
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+```
 
 Report-only mode:
 

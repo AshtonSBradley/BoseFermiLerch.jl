@@ -20,18 +20,18 @@ struct SpeedCase
 end
 
 const SPEED_CASES = [
-    SpeedCase("complete_well_damped", "lerch", 0.5, 2.0, 1.0, 0.0, 400.0),
-    SpeedCase("complete_near_one", "lerch", 0.999999, 2.0, 1.0, 0.0, 1500.0),
-    SpeedCase("incomplete_small_b", "lerch", 0.5, 2.0, 1.0, 0.05, 1500.0),
-    SpeedCase("incomplete_near_one_small_b", "lerch", 0.999, 2.0, 1.0, 0.05, 1500.0),
-    SpeedCase("incomplete_just_above_one_small_b", "lerch", 1.01, 2.0, 1.0, 0.05, 1500.0),
-    SpeedCase("incomplete_large_b", "lerch", 0.5, 2.0, 1.0, 1.0, 1500.0),
-    SpeedCase("real_cut_window", "lerch", 1.5, 2.0, 1.0, 1.0, 1500.0),
-    SpeedCase("fermi_complete_equiv", "lerch", -0.8, 2.0, 1.0, 0.0, 600.0),
-    SpeedCase("complex_complete", "lerch", 0.6 + 0.2im, 2.0, 1.0, 0.0, 2500.0),
-    SpeedCase("complex_incomplete", "lerch", 0.6 + 0.2im, 2.0, 1.0, 0.5, 3000.0),
-    SpeedCase("large_order_complex", "lerch", -5.0 - 2.1im, 100.0, 1.0, 0.0, 100.0),
-    SpeedCase("very_large_order_complex", "lerch", -5.0 - 2.1im, 2000.0, 1.0, 0.0, 20.0),
+    SpeedCase("complete_well_damped", "lerch", 0.5, 2.0, 1.0, 0.0, 5.0),
+    SpeedCase("complete_near_one", "lerch", 0.999999, 2.0, 1.0, 0.0, 5.0),
+    SpeedCase("incomplete_small_b", "lerch", 0.5, 2.0, 1.0, 0.05, 12.0),
+    SpeedCase("incomplete_near_one_small_b", "lerch", 0.999, 2.0, 1.0, 0.05, 80.0),
+    SpeedCase("incomplete_just_above_one_small_b", "lerch", 1.01, 2.0, 1.0, 0.05, 60.0),
+    SpeedCase("incomplete_large_b", "lerch", 0.5, 2.0, 1.0, 1.0, 15.0),
+    SpeedCase("real_cut_window", "lerch", 1.5, 2.0, 1.0, 1.0, 40.0),
+    SpeedCase("fermi_complete_equiv", "lerch", -0.8, 2.0, 1.0, 0.0, 10.0),
+    SpeedCase("complex_complete", "lerch", 0.6 + 0.2im, 2.0, 1.0, 0.0, 12.0),
+    SpeedCase("complex_incomplete", "lerch", 0.6 + 0.2im, 2.0, 1.0, 0.5, 24.0),
+    SpeedCase("large_order_complex", "lerch", -5.0 - 2.1im, 100.0, 1.0, 0.0, 0.3),
+    SpeedCase("very_large_order_complex", "lerch", -5.0 - 2.1im, 2000.0, 1.0, 0.0, 0.3),
 ]
 
 const WARMUP_SECONDS = 0.05

@@ -18,6 +18,7 @@ jobs:
         julia-version:
           - '1.10'
           - '1.11'
+          - '1'
           - 'pre'
 
     steps:
@@ -46,3 +47,18 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: AshtonSBradley/BoseFermiLerch.jl
           fail_ci_if_error: false
+
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+      - name: Run examples against the checkout
+        run: |
+          julia --project=examples -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
+          julia --project=examples examples/plot_bose_3half.jl
+          julia --project=examples examples/quantum_ideal_gas_figure.jl
+          julia --project=examples examples/plot_bose_near_one.jl
