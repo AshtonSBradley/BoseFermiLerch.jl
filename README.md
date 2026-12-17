@@ -8,7 +8,8 @@
 **BoseFermiLerch.jl** evaluates complete and upper incomplete Bose–Einstein and
 Fermi–Dirac integrals, together with the more general Lerch transcendent.
 An energy cutoff lets you calculate the particle and energy densities of the
-thermal cloud above a chosen energy.
+thermal cloud above a chosen energy. The Lerch function also supports complex
+orders, shifts and cutoffs.
 
 ![At Hotel Lerch, the bosons (+z) ask for one room for everyone. The fermions (−z) insist on one each. “It’s the law.”](examples/hotel-lerch.webp)
 
@@ -41,9 +42,9 @@ bose(0.999999, 3/2; rtol=1e-12)
 | --- | --- |
 | `bose(z, s, b=0; rtol=1e-8)` | Bose–Einstein integral of order $s$ |
 | `fermi(z, s, b=0; rtol=1e-8)` | Fermi–Dirac integral of order $s$ |
-| `lerch(z, s, a, b; rtol=1e-8)` | Lerch integral with shift $a$. Pass `0` as the fourth positional argument for the complete function. |
+| `lerch(z, s, a, b=0; rtol=1e-8)` | Lerch integral with shift $a$. Omit the cutoff for the complete function. |
 
-Use a positive real order $s$, a nonnegative cutoff $b$ and $\mathrm{Re}(a)>0$.
+For the gas integrals use a positive real order $s$, a nonnegative cutoff $b$ and unit shift $a=1$.
 The argument $z$ can be real or complex. A positive `rtol` controls numerical
 stopping criteria. It does not bound the final relative error in every regime.
 
@@ -69,14 +70,16 @@ $1/\Gamma(s)$ and the integrand contains $t^{s-1}$.
 
 ![The complete Bose density saturates at z = 1. With b = 0.1 the integral extends above unity and diverges at exp(0.1).](examples/bose_3half.png)
 
-For a Bose gas the chemical potential must lie below the lowest included
-energy. A positive cutoff therefore allows $1<z<e^b$ (shaded). This is a
+For a positive Bose cutoff the chemical potential must lie below the
+cutoff energy. This allows $1<z<e^b$ (shaded). This is a
 property of the restricted integral. The complete thermal density at $z=1$
 saturates at $\zeta(3/2)/\lambda_T^3$ and excludes the condensate.
 
 ![Chemical potential, entropy per particle and pressure versus temperature for ideal Bose, classical and Fermi gases.](examples/quantum_ideal_gas_figure.png)
 
 ## Definitions and domains
+
+For real $s>0$, $b\ge 0$ and $\mathrm{Re}(a)>0$, the integral representation is
 
 $$
 \Phi(z,s,a,b)=\frac{1}{\Gamma(s)}\int_b^\infty
@@ -100,6 +103,20 @@ In particular $f_1(z,0)=\log(1+z)$ and $g_1(z,0)=-\log(1-z)$.
   For negative real arguments apply the Lerch restrictions to $-z$.
   At $z=1$, $f_s(1,0)=\eta(s)$, with $\eta(1)=\log 2$.
 
+### Complex arguments
+
+```julia
+using BoseFermiLerch
+lerch(-8im, 1-im, 1+im)
+lerch(0.4+0.3im, -1.3+0.4im, 1.1-0.3im, 0.6+0.2im; rtol=1e-12)
+```
+
+For a nonzero complex cutoff the defining ray is $t=b+u$ with $u\ge0$.
+The evaluator uses principal powers. Exclude negative real cutoffs,
+nonpositive integer shifts and poles on the ray ($ze^{-b}\in[1,\infty)$).
+At zero cutoff the complete function has its usual cut for real $z>1$.
+For a complex shift the order-one pole at $z=1$ raises `DomainError`.
+
 ## Numerical methods
 
 For $|z|<e^b$ the incomplete gamma series converges absolutely,
@@ -114,37 +131,47 @@ The other main cases are summarised below.
 
 | Regime | Evaluation |
 | --- | --- |
-| Complete, real $0<z<1$, $a=1$, $-\log z\leq0.05$ | Robinson expansion with logarithmic terms at integer orders |
-| Complete, large order with $a=1$ | Leading term when the estimated correction is small, otherwise log-scaled quadrature where applicable |
-| Complete, negative real $z$ outside the series regime | Real-axis quadrature, useful at high Fermi fugacity |
-| Other complete arguments | [Contour integration](https://fredrikj.net/blog/2022/02/computing-the-lerch-transcendent/) |
-| Positive cutoff, real $z,a$ outside the series regime | Integrate from $b$ to infinity directly, including $z=1$ and $1<z<e^b$ |
-| Remaining complex cases | Usually the complete contour value minus the integral below $b$ |
+| Complete Bose or unit-shift Lerch | Precomputed Robinson coefficients for Float64 orders $1/2,1,\ldots,4$ at $e^{-1}\le z<1$. Other positive orders use the expansion for $0<-\log z\le0.05$. |
+| Real and complex fugacities in calibrated regions | Shared Gauss–Legendre nodes and weights, selected by order, shift, cutoff, fugacity and tolerance |
+| Small positive cutoff near $z=1$ | Separate the pole analytically and integrate its regular remainder |
+| Other real upper tails | Adaptive integration in $u=a(t-b)$ with explicit scaling for large orders or cutoffs |
+| Large complete orders at unit shift | Leading term or log-scaled quadrature |
+| General complex arguments | Series, deformed Laplace integrals or Hankel contours with a higher-precision retry |
 
-For complex arguments the subtraction can lose relative accuracy when the
-upper tail is very small. The near-unity expansion applies only to complete
-functions. See the [implementation](src/BoseFermiLerch.jl) and [expansion](src/asymptotics.jl).
+The shared rules reuse nodes and weights as the arguments change. The rule
+selection is calibrated empirically and has no per-call error estimate.
+For repeated calls at fixed $s,a,b$, the experimental
+`BoseFermiLerch.prepare_lerch(1.5, 1.0, 0.1)` returns a callable plan for
+Float64 or ComplexF64 fugacities. See the [numerical methods](METHODS.md)
+for domains, derivations and validation commands.
 
 ## Accuracy and speed
 
 ![Relative error against high-precision quadrature and median runtime of the public Bose function versus the contour method.](examples/figures/near-unity.png)
 
 For $s=1/2,3/2,5/2$ and $1-z=10^{-2},10^{-3},10^{-4},10^{-5}$,
-the largest observed relative error in `bose` was $8.43\times10^{-16}$
+the largest observed relative error in `bose` was $2.03\times10^{-16}$
 against 256-bit quadrature rounded to Float64 (`rtol=1e-12`).
 Exact matches are plotted at $10^{-17}$. On this grid the public call took
-about 2 μs and the contour method took 26–30 μs.
+38–39 ns per evaluation.
 
-Representative `lerch` medians at the default tolerance on an Intel Xeon
-Platinum 8573C with Julia 1.12.5 and Chairmarks 1.3.1 are shown below.
+### Timings
 
-| Arguments $(z,s,a,b)$ | Median (μs) |
-| --- | ---: |
-| `(0.5, 2, 1, 0)` | 0.529 |
-| `(0.999999, 2, 1, 0)` | 0.535 |
-| `(0.999, 2, 1, 0.05)` | 4.617 |
-| `(1.01, 2, 1, 0.05)` | 5.553 |
-| `(0.6 + 0.2im, 2, 1, 0.5)` | 2.866 |
+The table gives warm median times for `lerch(z, s, a, b)` at `rtol=1e-8`
+on an Intel Xeon Platinum 8573C with Julia 1.12.5 and Chairmarks 1.3.1.
+The real window $1<z<e^b$ is accessible because the cutoff excludes the pole.
+
+| Case | Arguments $(z,s,a,b)$ | Median (ns) |
+| --- | --- | ---: |
+| Complete | `(0.5, 2, 1, 0)` | 47.7 |
+| Complete near unity | `(0.999999, 2, 1, 0)` | 67.7 |
+| Small cutoff | `(0.5, 2, 1, 0.05)` | 119.9 |
+| Below unity | `(0.999, 2, 1, 0.05)` | 151.1 |
+| Above unity | `(1.01, 2, 1, 0.05)` | 157.6 |
+| **Real window** | `(1.5, 2, 1, 1)` | 125.3 |
+| Unit fugacity | `(1, 1.5, 1, 1e-06)` | 15.5 |
+| Near the cutoff pole | `(1.00005, 1.5, 1, 0.0001)` | 444.7 |
+| Complex fugacity | `(0.6 + 0.2im, 2, 1, 0.5)` | 156.7 |
 
 See [performance checks](perf/README.md) for all cases, budgets and reproduction commands.
 
