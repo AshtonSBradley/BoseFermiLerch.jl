@@ -74,8 +74,14 @@ end
     end
 
     rules = B._build_rule_cache()
-    @test rules == B._rule_cache
-    @test all(length(rule) == key[2] for (key, rule) in rules)
+    @test keys(rules) == keys(B._rule_cache)
+    # Precompiled and native code can round powers and exponentials differently.
+    @test all(rules) do (key, rule)
+        stored = B._rule_cache[key]
+        length(rule) == length(stored) == key[2] &&
+            all(isapprox(rule[i][j], stored[i][j]; rtol=2e-13)
+                for i in eachindex(rule), j in 1:3)
+    end
 
     # The coefficients must be independent of the caller's precision.
     tables = setprecision(BigFloat, 80) do
