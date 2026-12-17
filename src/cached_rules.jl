@@ -1,7 +1,7 @@
 # Shared positive-ray rules. Each rule is built at precompilation, never
 # mutated on a call. The table size does not depend on the inputs seen.
 include("quadrature_map.jl")
-const _rule_cache = let
+function _build_rule_cache()
     cache = Dict{Tuple{Int,Int},Vector{NTuple{3,Float64}}}()
     for key in union(_map4, _map6, _map8, _map10)
         p,n = key
@@ -15,6 +15,8 @@ const _rule_cache = let
     end
     cache
 end
+
+const _rule_cache = _build_rule_cache()
 
 # q = z exp(-b), x = ab. Return (0,0) to delegate to the original methods.
 # Columns in the map: central, outer, positive near 1, beyond 1 off the cut.

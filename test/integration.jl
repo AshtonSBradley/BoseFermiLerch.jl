@@ -1,3 +1,5 @@
+using QuadGK: quadgk
+
 @testset "Optimised and adaptive evaluation agree" begin
     B = BoseFermiLerch
     for (z,s,a,b) in ((1.5,2.,1.,1.), (1.01,2.,1.,.05), (.999,2.,1.,.05),
@@ -61,4 +63,25 @@ end
     setprecision(BigFloat,128) do
         @test_throws ErrorException lerch(0.5im,1+im,1;rtol=BigFloat("1e-80"))
     end
+end
+
+@testset "Rebuild precomputed quadrature and Robinson tables" begin
+    B = BoseFermiLerch
+    for (n, stored) in ((48, B._nodes48), (80, B._nodes80))
+        nodes = B._prepared_nodes(n)
+        @test nodes == stored
+        @test isapprox(sum(last, nodes), 1.0; atol=1e-13)
+    end
+
+    rules = B._build_rule_cache()
+    @test rules == B._rule_cache
+    @test all(length(rule) == key[2] for (key, rule) in rules)
+
+    # The coefficients must be independent of the caller's precision.
+    tables = setprecision(BigFloat, 80) do
+        B._build_robinson_tables()
+    end
+    @test tables == B.ROBINSON_TABLES
+    @test isapprox(tables[4].coefficients[1], pi^2 / 6; rtol=2eps())
+    @test tables[4].coefficients[2] == 0.0
 end

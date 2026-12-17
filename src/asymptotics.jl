@@ -33,7 +33,7 @@ end
 # roundoff. Form immutable tuples once, rounding only the final coefficients.
 const ROBINSON_DEGREE = 20
 const ROBINSON_Z_MIN = exp(-1.0)
-const ROBINSON_TABLES = setprecision(BigFloat, 192) do
+_build_robinson_tables() = setprecision(BigFloat, 192) do
     ntuple(8) do i
         s = BigFloat(i) / 2
         coefficients = ntuple(ROBINSON_DEGREE + 1) do j
@@ -45,6 +45,8 @@ const ROBINSON_TABLES = setprecision(BigFloat, 192) do
         (; coefficients, singular)
     end
 end
+
+const ROBINSON_TABLES = _build_robinson_tables()
 
 @inline function _has_robinson_table(z, s)
     return z isa Float64 && promote_type(typeof(z), typeof(s)) === Float64 &&
