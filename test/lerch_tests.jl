@@ -2,6 +2,27 @@ using Test
 using SpecialFunctions
 using QuadGK
 
+@testset "upper tails at large cutoffs" begin
+    # Independent 60-decimal momentum integrals, rounded to Float64.
+    for (moment, z, s, reference) in (
+        (bose, exp(-0.02), 1.5, (8.045522607262258e-14, 1.1033413747979085e-20)),
+        (bose, exp(-0.02), 2.5, (1.7708161991350994e-12, 3.604991773879123e-19)),
+        (fermi, 1.0, 1.5, (8.208052945144412e-14, 1.1256303490757893e-20)),
+        (fermi, 1.0, 2.5, (1.8065890592986926e-12, 3.6778174384969134e-19)),
+    )
+        for (b, expected) in zip((32, 48), reference)
+            @test isapprox(moment(z, s, b; rtol=1e-10), expected; rtol=1e-10, atol=0)
+        end
+    end
+    for b in (0.2, 8.0, 16.0, 48.0), z in (0.99, -1.0)
+        @test isapprox(lerch(z, 1, 1, b; rtol=1e-11), -log1p(-z*exp(-b))/z; rtol=1e-10)
+    end
+    # With s=1 and a=2 the first term is exp(-2b)/2 to relative O(exp(-b)).
+    @test isapprox(lerch(-1, 1, 2, 32; rtol=1e-11), exp(-64)/2; rtol=1e-10)
+    @test isapprox(fermi(1.0, 200, 8; rtol=1e-11), 1.0; rtol=1e-10)
+    @test isapprox(fermi(1.0, 100, 750; rtol=1e-11), gamma_inc(100.0, 750.0)[2]; rtol=1e-10)
+end
+
 lerch_neg_real_ref(z, s, a; rtol = 1e-8) =
     quadgk(t -> exp(-a * t) * t^(s - 1) / ((1 - z * exp(-t)) * gamma(s)), 0.0, Inf; rtol = rtol)[1]
 

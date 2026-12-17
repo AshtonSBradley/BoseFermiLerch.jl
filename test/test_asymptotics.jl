@@ -82,3 +82,32 @@ end
         @test isapprox(fermi(exp(30), 3 / 2; rtol = 1e-7), fd_ref_asymp(3 / 2, exp(30); rtol = 1e-7); rtol = 1e-7)
     end
 end
+
+@testset "precomputed Robinson coefficients" begin
+    # Use a positive-term reference independent of the Robinson expansion.
+    # z <= 0.9 makes the omitted tail smaller than 2e-34 for these orders.
+    edge = exp(-1.0)
+    for s in 0.5:0.5:4.0
+        @test !BoseFermiLerch._should_use_complete_z1_real_asymptotic(prevfloat(edge), s, 1)
+        @test BoseFermiLerch._should_use_complete_z1_real_asymptotic(edge, s, 1)
+        @test BoseFermiLerch._bose_asymp_z1_real_stats(edge, s).stop_reason == :precomputed
+        for z in (prevfloat(edge), edge, nextfloat(edge), 0.5, 0.8, 0.9)
+            ref = setprecision(BigFloat, 128) do
+                zb = BigFloat(z)
+                Float64(sum(zb^n / BigFloat(n)^s for n in 1:768))
+            end
+            @test isapprox(bose(z, s; rtol=1e-14), ref; rtol=3e-14)
+            @test isapprox(lerch(z, s, 1; rtol=1e-14), ref/z; rtol=3e-14)
+        end
+        for z in (0.949, 0.999, prevfloat(1.0))
+            ref = Float64(big_bose_ref(z, s; rtol=big"1e-20"))
+            @test isapprox(bose(z, s), ref; rtol=5e-15)
+            @test isapprox(lerch(z, s, 1.0), ref/z; rtol=5e-15)
+        end
+    end
+    @test !BoseFermiLerch._should_use_complete_z1_real_asymptotic(0.8, 1.5, 2)
+    @test !BoseFermiLerch._should_use_complete_z1_real_asymptotic(0.8, nextfloat(1.5), 1)
+    @test !BoseFermiLerch._should_use_complete_z1_real_asymptotic(big"0.8", 1.5, 1)
+    @test bose(0.6, 3//2) == bose(0.6, 1.5)
+    @test bose(0.6, 2) == bose(0.6, 2.0)
+end

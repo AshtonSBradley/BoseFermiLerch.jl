@@ -12,7 +12,7 @@ mkpath(FIGDIR)
 const NONINTEGER_ORDERS = (0.5, 1.5, 2.5)
 const INTEGER_ORDERS = (1.0, 2.0, 3.0)
 const NEAR_ONE_Z = (0.99, 0.999, 0.9999, 0.99999)
-const SWITCH_Z = (0.94, 0.95, 0.96, 0.97, 0.98, 0.99)
+const SWITCH_Z = (0.34, 0.35, 0.36, 0.37, 0.38, 0.39)
 const MONOTONE_Z = (0.9, 0.99, 0.999, 0.9999)
 
 function big_bose_ref(z, s; rtol = big"1e-30", prec = 256)
@@ -110,8 +110,8 @@ function figure_test_results()
         title = "Switching-region continuity",
     )
     hlines!(ax_switch, [5e-10], color = :black, linestyle = :dash, label = "test tolerance")
-    if isdefined(BoseFermiLerch, :Z1_REAL_ASYMP_MU_CUTOFF)
-        zswitch = exp(-getfield(BoseFermiLerch, :Z1_REAL_ASYMP_MU_CUTOFF))
+    if isdefined(BoseFermiLerch, :ROBINSON_Z_MIN)
+        zswitch = getfield(BoseFermiLerch, :ROBINSON_Z_MIN)
         vlines!(ax_switch, [zswitch], color = :gray50, linestyle = :dot, label = "activation threshold")
     end
 

@@ -28,13 +28,48 @@ function _harmonic_number(::Type{T}, n::Integer) where {T<:Real}
     return total
 end
 
-"""
-    _should_use_complete_z1_real_asymptotic(z, s, a)
+# The regular part of the Robinson expansion converges for |mu| < 2pi.
+# At |mu| <= 1 the degree-20 truncation for these orders is below Float64
+# roundoff. Form immutable tuples once, rounding only the final coefficients.
+const ROBINSON_DEGREE = 20
+const ROBINSON_Z_MIN = exp(-1.0)
+const ROBINSON_TABLES = setprecision(BigFloat, 192) do
+    ntuple(8) do i
+        s = BigFloat(i) / 2
+        coefficients = ntuple(ROBINSON_DEGREE + 1) do j
+            k = j - 1
+            # For integral s the pole is replaced by a logarithmic term below.
+            s == k + 1 ? 0.0 : Float64(zeta(s - k) / factorial(k))
+        end
+        singular = isodd(i) ? Float64(gamma(1 - s)) : 0.0
+        (; coefficients, singular)
+    end
+end
 
-Conservative dispatch predicate for the complete positive-real near-degenerate
-Lerch/Bose regime. The patch is intentionally limited to the complete case with
-`a = 1`, real `0 < z < 1`, real `s > 0`, and `|log(z)| <= 0.05`.
-"""
+@inline function _has_robinson_table(z, s)
+    return z isa Float64 && promote_type(typeof(z), typeof(s)) === Float64 &&
+           s in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0)
+end
+
+@inline function _robinson_value(mu::Float64, s::Float64)
+    i = Int(2s)
+    table = ROBINSON_TABLES[i]
+    regular = evalpoly(mu, table.coefficients)
+    if isodd(i)
+        root = sqrt(-mu)
+        factor = i == 1 ? inv(root) : i == 3 ? root :
+                 i == 5 ? -mu * root : mu * mu * root
+        return muladd(table.singular, factor, regular)
+    end
+    # mu^(n-1) / (n-1)! * (H_(n-1) - log(-mu))
+    l = log(-mu)
+    i == 2 && return regular - l
+    i == 4 && return muladd(mu, 1 - l, regular)
+    i == 6 && return muladd(mu^2 / 2, 1.5 - l, regular)
+    return muladd(mu^3 / 6, 11/6 - l, regular)
+end
+
+"""Select the complete, positive-real Robinson expansion at unit shift."""
 function _should_use_complete_z1_real_asymptotic(z, s, a)
     a == one(a) || return false
     isreal(z) && isreal(s) || return false
@@ -42,6 +77,9 @@ function _should_use_complete_z1_real_asymptotic(z, s, a)
     sr = real(s)
     zero(zr) < zr < one(zr) || return false
     sr > zero(sr) || return false
+    if _has_robinson_table(zr, sr)
+        return zr >= ROBINSON_Z_MIN
+    end
     return abs(log(zr)) <= Z1_REAL_ASYMP_MU_CUTOFF
 end
 
@@ -54,7 +92,7 @@ Accumulate the regular zeta-series part of the Robinson expansion for
 
 `sum_{k >= 0} zeta(s-k) * mu^k / k!`.
 
-The series is asymptotic, so the implementation enforces a minimum number of
+The adaptive implementation enforces a minimum number of
 terms, stops when the terms are small relative to the partial sum, and falls
 back to the smallest-term principle if the tail starts growing.
 """
@@ -208,6 +246,10 @@ function _bose_asymp_z1_real_stats(
         throw(DomainError((z, s), "near-z=1 asymptotic patch is only defined for real 0 < z < 1, real s > 0, and a = 1"))
 
     mu = log(z)
+    if _has_robinson_table(z, s) && maxterms >= ROBINSON_DEGREE
+        return (; value = _robinson_value(mu, s), mu,
+                nterms = ROBINSON_DEGREE + 1, stop_reason = :precomputed)
+    end
     is_integer_like, n = _near_integer_order(s)
 
     if is_integer_like
