@@ -85,3 +85,15 @@ end
     @test isapprox(bose(1.0, 1.5, 1e-6), 2.6101185907274237; rtol=1e-8)
     @test isapprox(fermi(exp(30), 1.5, 0.1), 123.75355942854963; rtol=1e-8)
 end
+
+@testset "incomplete Lerch with complex shift" begin
+    # At order two, integrate each geometric-series term exactly.
+    # abs(z)*exp(-b) < 0.76 here, so the omitted tail is below roundoff.
+    b = 0.5
+    a = 1.25 + 0.5im
+    for z in (1.0, 1.25, 0.99 + 0.2im, 0.99 - 0.2im, 0.5 + 0.1im)
+        ref = sum(z^n * exp(-(a+n)*b) * (1 + (a+n)*b) / (a+n)^2 for n in 0:160)
+        @test isapprox(lerch(z, 2.0, a, b; rtol=1e-12), ref; rtol=1e-10)
+    end
+    @test_throws DomainError lerch(exp(b), 2.0, a, b)
+end

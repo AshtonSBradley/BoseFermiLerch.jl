@@ -126,11 +126,12 @@ function lerch_complete_contour(z, s, a; rtol = 1e-8)
 
     if isinteger(s) && real(s) >= 1
         if abs(imag(L)) < 0.25 && real(L) >= 0
-            if imag(z) <= 0
-                I = quadgk(g, 0.0, 1im, 1im + abs(L) + 1, abs(L) + 1, Inf; rtol = rtol)[1]
-            else
-                I = quadgk(g, 0.0, -1im, -1im + abs(L) + 1, abs(L) + 1, Inf; rtol = rtol)[1]
-            end
+            # QuadGK maps infinite intervals only when the endpoints are real.
+            # Keep the detour away from the pole separate from the real tail.
+            offset = imag(z) <= 0 ? 1im : -1im
+            stop = abs(L) + 1
+            I = quadgk(g, 0.0, offset, stop + offset, stop; rtol = rtol)[1]
+            I += quadgk(g, stop, Inf; rtol = rtol)[1]
         else
             I = quadgk(g, 0.0, Inf; rtol = rtol)[1]
         end

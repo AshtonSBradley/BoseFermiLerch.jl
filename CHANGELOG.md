@@ -14,6 +14,8 @@ calls from 0.1.0 remain valid. Julia 1.10 is the minimum supported version.
 - Integrate real upper tails directly outside the fast series regime. This avoids
   cancellation at large cutoffs and at high Fermi fugacity, and handles small
   positive cutoffs at unit fugacity without a long series.
+- Separate the finite complex detour from the real infinite tail for integer
+  orders near the cut. This prevents invalid complex endpoints in quadrature.
 - Return positive infinity at the complete order-one Bose and Lerch pole.
   For orders strictly between zero and one the zeta continuation is retained.
 - Promote real inputs with the requested tolerance in the near-unity expansion
