@@ -13,7 +13,7 @@ using BoseFermiLerch
 
 const BENCH_SECONDS = 0.12
 const WARMUP_SECONDS = 0.03
-const ASYMP_Z = [0.99, 0.999, 0.9999, 0.99999]
+const ASYMP_Z = [exp(-1.0), 0.5, 0.925, 0.99, 0.999, 0.9999, 0.99999]
 const ASYMP_S = [0.5, 1.5, 2.5]
 
 function big_bose_ref(z, s; rtol = big"1e-30")

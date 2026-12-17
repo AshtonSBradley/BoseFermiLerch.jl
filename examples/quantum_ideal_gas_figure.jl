@@ -1,4 +1,5 @@
 using CairoMakie
+using LaTeXStrings
 using SpecialFunctions
 using BoseFermiLerch
 

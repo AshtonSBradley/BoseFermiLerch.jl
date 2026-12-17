@@ -5,202 +5,205 @@
 [![Coverage](https://codecov.io/gh/AshtonSBradley/BoseFermiLerch.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/AshtonSBradley/BoseFermiLerch.jl)
 [![Code Quality](https://github.com/AshtonSBradley/BoseFermiLerch.jl/actions/workflows/Quality.yml/badge.svg)](https://github.com/AshtonSBradley/BoseFermiLerch.jl/actions/workflows/Quality.yml)
 
-The Lerch transcendent contains many special functions as particular cases including the Bose and Fermi functions. An upper incomplete Lerch integral allows natural inclusion of an energy cutoff in such distributions. 
-
-This package provides fast and robust evaluation of the upper incomplete Lerch transcendent for a wide range of arguments such as occurs in thermal ultra-cold gases, based on the [Lerch transcendent](https://en.wikipedia.org/wiki/Lerch_zeta_function) and its upper incomplete integral extension. 
+**BoseFermiLerch.jl** evaluates complete and upper incomplete Bose–Einstein and
+Fermi–Dirac integrals, together with the more general Lerch transcendent.
+An energy cutoff lets you calculate the particle and energy densities of the
+thermal cloud above a chosen energy. The Lerch function also supports complex
+orders, shifts and cutoffs.
 
 ![At Hotel Lerch, the bosons (+z) ask for one room for everyone. The fermions (−z) insist on one each. “It’s the law.”](examples/hotel-lerch.webp)
 
-![](examples/quantum_ideal_gas_figure.png)
+## Installation
 
-## Evaluation strategy
+Requires Julia 1.10 or later in the 1.x series. In the Julia package REPL (press `]`),
+run `add BoseFermiLerch` for the registered release. To use the code and
+examples in this checkout, run the following from the repository root.
 
-This package aims for a robust default evaluation strategy across both real and
-complex arguments. For the complete Lerch transcendent (`b = 0`), it uses a
-hybrid map: the convergent gamma-series in the easy `|z| < 1` regime where it
-is broadly valid and typically cheapest, a dedicated Robinson-style asymptotic
-patch for the complete real positive near-`z = 1` Bose/Lerch regime with
-`a = 1`, a tolerance-aware leading-term shortcut plus a log-scaled real-axis
-integral for large positive orders in complete `a = 1` polylog cases, a direct
-real-axis integral on the negative real line to stabilize
-large-fugacity Fermi-Dirac evaluations, and a contour-integral backend in the
-spirit of [Computing the Lerch transcendent](https://fredrikj.net/blog/2022/02/computing-the-lerch-transcendent/).
-The contour method remains the robust general fallback once the easy series and
-the narrow near-`z = 1` asymptotic patch no longer apply. For the upper
-incomplete case (`b > 0`), the implementation first reuses the same series path
-when `|z| < 1` is still favourable, and otherwise combines the complete
-evaluation with a tail correction computed by adaptive quadrature.
+```bash
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+julia --project=.
+```
 
-In practice, this gives a good tradeoff between speed and reliable evaluation,
-especially near difficult regions such as branch cuts, large fugacity, and
-complex arguments. It should also serve as a strong fallback baseline for future
-optimisation strategies.
-
-## Definitions
-### Bose-Einstein integrals
-$$
-g_\nu(z,\varepsilon)=\frac{1}{\Gamma(\nu)}\int_\varepsilon^\infty dx\frac{x^{\nu-1}}{e^xz^{-1}-1}
-$$
-
-### Fermi-Dirac integrals
-$$
-f_\nu(z,\varepsilon)=\frac{1}{\Gamma(\nu)}\int_\varepsilon^\infty dx\frac{x^{\nu-1}}{e^xz^{-1}+1}
-$$
-
-where the fugacity $z\equiv e^{\mu}$, and the lower integration is restricted to $\varepsilon>\mu$.
-
-## Incomplete Lerch integral
-The Bose and Fermi integrals may be defined in terms of the more general upper incomplete [Lerch integral](https://www.wikiwand.com/en/Lerch_zeta_function) defined here as
-
-$$
-\Phi(z,s,a,b)\equiv\frac{1}{\Gamma(s)}\int_b^\infty \frac{t^{s-1}e^{-at}}{1-ze^{-t}}dt
-$$
-
-While a number of asymptotic expansions are available, to provide simple and
-robust evaluation for a wide range of arguments, this package evaluates for
-$z\in \mathbb C\backslash [e^{b},\infty)$. The practical evaluation map is:
-
-- for broad `|z| < 1` regimes, use the convergent series below
-- for complete `a = 1` polylog cases at large positive `s`, use the leading
-  term once the remaining tail is below tolerance, or a log-scaled normalized
-  integral otherwise
-- for complete negative-real arguments, use direct adaptive quadrature on the
-  real axis
-- otherwise, use the contour backend, and for `b > 0` subtract the lower-tail
-  correction
-
-This keeps the easy cases fast while preserving a robust fallback for difficult
-near-cut and complex inputs.
-
-For the complete real positive near-degenerate Bose/Lerch regime with `a = 1`,
-the package uses the asymptotic variable $\mu = \log(z)$ and the Robinson-style
-expansion
-
-$$
-\textrm{Li}_s(e^\mu)
-= \Gamma(1-s)(-\mu)^{s-1}+\sum_{k=0}^{\infty}\zeta(s-k)\frac{\mu^k}{k!},
-$$
-
-with the corresponding logarithmic continuation for positive integer `s`. This
-patch is currently applied only for the complete case, real `0 < z < 1`,
-principal branch, and `a = 1`.
-
-### Bose and Fermi
-The Bose and Fermi integrals are then evaluated via the identities:
-
-$$
-g_\nu(z,\varepsilon)=z\Phi(z,\nu,1,\varepsilon)
-$$
-
-$$
-f_\nu(z,\varepsilon)=z\Phi(-z,\nu,1,\varepsilon)
-$$
-
-### Special cases 
-
-#### |z|<1
-In this case, Lerch integral can be written as the convergent series
-
-$$ 
-\Phi(z,s,a,b)\equiv\frac{1}{\Gamma(s)}\int_b^\infty \frac{t^{s-1}e^{-at}}{1-ze^{-t}}dt=\frac{1}{\Gamma(s)}\sum_{n=0}^\infty \frac{z^n}{(a+n)^s}\Gamma(s,b(a+n))
-$$
-
-### Lerch transcendent
-For $b=0$ this reduces to the [Lerch transcendent](https://en.wikipedia.org/wiki/Lerch_zeta_function)
-
-$$
-\Phi(z,s,a,0)=\Phi(z,s,a)\equiv\sum_{n=0}^\infty \frac{z^n}{(a+n)^s}.
-$$
-
-### Incomplete Bose function
-$$
-g_s(z,b)=z\Phi(z,s,1,b)=\frac{1}{\Gamma(s)}\sum_{n=1}\frac{z^n}{n^s}\Gamma(s,bn)
-$$
-
-### Bose function
-$$
-g_s(z)=g_s(z,0)=z\Phi(z,s,1,0)=\sum_{n=1}\frac{z^n}{n^s}
-$$
-
-### Incomplete Fermi function
-$$
-f_s(z,b)=z\Phi(-z,s,1,b)=\frac{1}{\Gamma(s)}\sum_{n=1}^\infty\frac{(-1)^{n-1}z^n}{n^s}\Gamma(s,bn)
-$$
-
-### Fermi function 
-$$
-f_s(z)=f_s(z,0)=z\Phi(-z,s,1,0)=\sum_{n=1}^\infty\frac{(-1)^{n-1}z^n}{n^s}=-\textrm{Li}_s(-z)
-$$
-
-### Special values
-
-$$
-\zeta(s)=g_s(1)=\Phi(1,s,1,0)=\sum_{n=1}^\infty\frac{1}{n^s}.
-$$
-
-$$
-f_s(1)=\eta(s)=(1-2^{1-s})\zeta(s).
-$$
-
-## Domain notes
-
-- `bose(z, s, b)` and `fermi(z, s, b)` require `s > 0` and `b >= 0`.
-- `lerch(z, s, a, b)` evaluates the principal branch away from the real branch cut `z in [exp(b), Inf)`.
-- `fermi(z, s, b)` inherits that restriction through `-z`, so it excludes real `z <= -exp(b)`.
-
-## Example
-
-An example plot of `bose(z, 3/2)` for `z in [0, 1)` is included in
-`examples/plot_bose_3half.jl`.
-
-One way to run it is:
+## Quick start
 
 ```julia
-import Pkg
-Pkg.activate(temp=true)
-Pkg.add(["BoseFermiLerch", "CairoMakie"])
-include("examples/plot_bose_3half.jl")
+using BoseFermiLerch
+
+bose(0.9, 3/2)                  # Complete Bose integral
+fermi(10.0, 3/2)                # Complete Fermi integral
+bose(0.9, 3/2, 0.1)             # Only energies above 0.1 k_B T
+fermi(10.0, 3/2, 0.1)
+bose(1.05, 3/2, 0.1)            # ≈ 2.2699706424, since 1.05 < exp(0.1)
+lerch(0.5 + 0.2im, 2, 1, 0.3)   # Complex argument
+bose(0.999999, 3/2; rtol=1e-12)
 ```
 
-The script writes `examples/bose_3half.png`.
+| Function | Meaning |
+| --- | --- |
+| `bose(z, s, b=0; rtol=1e-8)` | Bose–Einstein integral of order $s$ |
+| `fermi(z, s, b=0; rtol=1e-8)` | Fermi–Dirac integral of order $s$ |
+| `lerch(z, s, a, b=0; rtol=1e-8)` | Lerch integral with shift $a$. Omit the cutoff for the complete function. |
 
-![](examples/bose_3half.png)
-A larger example reproducing the three-panel quantum ideal gas comparison figure is
-included in `examples/quantum_ideal_gas_figure.jl`. It writes
-`examples/quantum_ideal_gas_figure.png`.
+For the gas integrals use a positive real order $s$, a nonnegative cutoff $b$ and unit shift $a=1$.
+The argument $z$ can be real or complex. A positive `rtol` controls numerical
+stopping criteria. It does not bound the final relative error in every regime.
 
-A near-degenerate Bose example comparing the patched near-`z = 1` regime is
-included in `examples/plot_bose_near_one.jl`. It writes
-`examples/bose_near_one.png`.
+## Quantum gases above an energy cutoff
 
-## Speed regression baseline
+For a uniform, single-component ideal gas in three dimensions, write
 
-The repository also includes a small performance regression harness under `perf/`.
-A recent strict run produced the following median timings:
+$$
+\beta=\frac{1}{k_B T},\qquad z=e^{\beta\mu},\qquad
+b=\beta E_{\rm cut},\qquad
+\lambda_T=\sqrt{\frac{2\pi\hbar^2}{mk_BT}}.
+$$
 
-| Case | Arguments `(z, s, a, b)` | Median (μs) | Budget (μs) |
-| --- | --- | ---: | ---: |
-| `complete_well_damped` | `(0.5, 2, 1, 0)` | `0.243` | `400.000` |
-| `complete_near_one` | `(0.999999, 2, 1, 0)` | `0.242` | `1500.000` |
-| `incomplete_small_b` | `(0.5, 2, 1, 0.05)` | `0.798` | `1500.000` |
-| `incomplete_near_one_small_b` | `(0.999, 2, 1, 0.05)` | `5.508` | `1500.000` |
-| `incomplete_just_above_one_small_b` | `(1.01, 2, 1, 0.05)` | `3.182` | `1500.000` |
-| `incomplete_large_b` | `(0.5, 2, 1, 1)` | `1.083` | `1500.000` |
-| `real_cut_window` | `(1.5, 2, 1, 1)` | `2.201` | `1500.000` |
-| `fermi_complete_equiv` | `(-0.8, 2, 1, 0)` | `0.556` | `600.000` |
-| `complex_complete` | `(0.6 + 0.2im, 2, 1, 0)` | `0.966` | `2500.000` |
-| `complex_incomplete` | `(0.6 + 0.2im, 2, 1, 0.5)` | `2.083` | `3000.000` |
-| `large_order_complex` | `(-5.0 - 2.1im, 100, 1, 0)` | `0.012` | `100.000` |
-| `very_large_order_complex` | `(-5.0 - 2.1im, 2000, 1, 0)` | `0.012` | `20.000` |
+The particle density and kinetic energy density above the cutoff are
 
-To rerun the strict check:
+$$
+n_{>}=\frac{g_{3/2}(z,b)}{\lambda_T^3},\qquad
+u_{>}=\frac{3 k_B T}{2\lambda_T^3}g_{5/2}(z,b).
+$$
+
+Replace $g_s$ with $f_s$ for fermions. The order convention here includes
+$1/\Gamma(s)$ and the integrand contains $t^{s-1}$.
+
+![The complete Bose density saturates at z = 1. With b = 0.1 the integral extends above unity and diverges at exp(0.1).](examples/bose_3half.png)
+
+For a positive Bose cutoff the chemical potential must lie below the
+cutoff energy. This allows $1<z<e^b$ (shaded). This is a
+property of the restricted integral. The complete thermal density at $z=1$
+saturates at $\zeta(3/2)/\lambda_T^3$ and excludes the condensate.
+
+![Chemical potential, entropy per particle and pressure versus temperature for ideal Bose, classical and Fermi gases.](examples/quantum_ideal_gas_figure.png)
+
+## Definitions and domains
+
+For real $s>0$, $b\ge 0$ and $\mathrm{Re}(a)>0$, the integral representation is
+
+$$
+\Phi(z,s,a,b)=\frac{1}{\Gamma(s)}\int_b^\infty
+\frac{t^{s-1}e^{-at}}{1-ze^{-t}}\,dt.
+$$
+
+$$
+g_s(z,b)=z\Phi(z,s,1,b),\qquad
+f_s(z,b)=z\Phi(-z,s,1,b).
+$$
+
+At $b=0$ these reduce to $\mathrm{Li}_s(z)$ and $-\mathrm{Li}_s(-z)$.
+In particular $f_1(z,0)=\log(1+z)$ and $g_1(z,0)=-\log(1-z)$.
+
+- **Bose and Lerch.** For $b>0$ the real branch cut is $[e^b,\infty)$.
+  At $b=0$ exclude real $z>1$. At $z=1$ the complete integral converges
+  only for $s>1$, giving the Hurwitz zeta function $\zeta(s,a)$ or
+  $\zeta(s)$ for Bose statistics. For $0<s<1$ the returned zeta continuation
+  has no interpretation as a finite thermal population. At $s=1$ the pole gives `Inf`.
+- **Fermi.** All positive fugacities are allowed, including $z>e^b$.
+  For negative real arguments apply the Lerch restrictions to $-z$.
+  At $z=1$, $f_s(1,0)=\eta(s)$, with $\eta(1)=\log 2$.
+
+### Complex arguments
+
+```julia
+using BoseFermiLerch
+lerch(-8im, 1-im, 1+im)
+lerch(0.4+0.3im, -1.3+0.4im, 1.1-0.3im, 0.6+0.2im; rtol=1e-12)
+```
+
+For a nonzero complex cutoff the defining ray is $t=b+u$ with $u\ge0$.
+The evaluator uses principal powers. Exclude negative real cutoffs,
+nonpositive integer shifts and poles on the ray ($ze^{-b}\in[1,\infty)$).
+At zero cutoff the complete function has its usual cut for real $z>1$.
+For a complex shift the order-one pole at $z=1$ raises `DomainError`.
+
+## Numerical methods
+
+For $|z|<e^b$ the incomplete gamma series converges absolutely,
+
+$$
+\Phi(z,s,a,b)=\frac{1}{\Gamma(s)}
+\sum_{n=0}^\infty \frac{z^n\Gamma(s,b(a+n))}{(a+n)^s}.
+$$
+
+The implementation uses the series only where it converges quickly.
+The other main cases are summarised below.
+
+| Regime | Evaluation |
+| --- | --- |
+| Complete Bose or unit-shift Lerch | Precomputed Robinson coefficients for Float64 orders $1/2,1,\ldots,4$ at $e^{-1}\le z<1$. Other positive orders use the expansion for $0<-\log z\le0.05$. |
+| Real and complex fugacities in calibrated regions | Shared Gauss–Legendre nodes and weights, selected by order, shift, cutoff, fugacity and tolerance |
+| Small positive cutoff near $z=1$ | Separate the pole analytically and integrate its regular remainder |
+| Other real upper tails | Adaptive integration in $u=a(t-b)$ with explicit scaling for large orders or cutoffs |
+| Large complete orders at unit shift | Leading term or log-scaled quadrature |
+| General complex arguments | Series, deformed Laplace integrals or Hankel contours with a higher-precision retry |
+
+The shared rules reuse nodes and weights as the arguments change. The rule
+selection is calibrated empirically and has no per-call error estimate.
+For repeated calls at fixed $s,a,b$, the experimental
+`BoseFermiLerch.prepare_lerch(1.5, 1.0, 0.1)` returns a callable plan for
+Float64 or ComplexF64 fugacities. See the [numerical methods](METHODS.md)
+for domains, derivations and validation commands.
+
+## Accuracy and speed
+
+![Relative error against high-precision quadrature and median runtime of the public Bose function versus the contour method.](examples/figures/near-unity.png)
+
+For $s=1/2,3/2,5/2$ and $1-z=10^{-2},10^{-3},10^{-4},10^{-5}$,
+the largest observed relative error in `bose` was $2.03\times10^{-16}$
+against 256-bit quadrature rounded to Float64 (`rtol=1e-12`).
+Exact matches are plotted at $10^{-17}$. On this grid the public call took
+38–39 ns per evaluation.
+
+### Timings
+
+The table gives warm median times for `lerch(z, s, a, b)` at `rtol=1e-8`
+on an Intel Xeon Platinum 8573C with Julia 1.12.5 and Chairmarks 1.3.1.
+The real window $1<z<e^b$ is accessible because the cutoff excludes the pole.
+
+| Case | Arguments $(z,s,a,b)$ | Median (ns) |
+| --- | --- | ---: |
+| Complete | `(0.5, 2, 1, 0)` | 47.7 |
+| Complete near unity | `(0.999999, 2, 1, 0)` | 67.7 |
+| Small cutoff | `(0.5, 2, 1, 0.05)` | 119.9 |
+| Below unity | `(0.999, 2, 1, 0.05)` | 151.1 |
+| Above unity | `(1.01, 2, 1, 0.05)` | 157.6 |
+| **Real window** | `(1.5, 2, 1, 1)` | 125.3 |
+| Unit fugacity | `(1, 1.5, 1, 1e-06)` | 15.5 |
+| Near the cutoff pole | `(1.00005, 1.5, 1, 0.0001)` | 444.7 |
+| Complex fugacity | `(0.6 + 0.2im, 2, 1, 0.5)` | 156.7 |
+
+See [performance checks](perf/README.md) for all cases, budgets and reproduction commands.
+
+## Examples and tests
+
+From the repository root, use a separate environment for the plotting
+dependencies. `Pkg.develop` selects the local package.
 
 ```bash
-BFL_ENFORCE_SPEED=1 julia --project=perf -e 'include("perf/speed_regression.jl")'
+julia --project=examples -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
+julia --project=examples examples/plot_bose_3half.jl
+julia --project=examples examples/quantum_ideal_gas_figure.jl
+julia --project=examples examples/plot_bose_near_one.jl
 ```
 
-To benchmark the near-`z = 1` asymptotic patch directly:
+The first two scripts write `examples/bose_3half.png` and
+`examples/quantum_ideal_gas_figure.png`. The third produces the detailed
+`fig_bose_near_one_test_results` and `fig_bose_near_one_runtime` plots
+as PDF and PNG files in `examples/figures/`.
+
+Run the default regression suite with `Pkg.test()`. It checks the method
+boundaries and compares near-unity values with independent references.
+For numerical changes or release validation, add the full parameter grids
+and 256-bit quadrature checks.
 
 ```bash
-julia --project=perf -e 'include("perf/benchmark_asymptotics.jl")'
+julia --project=. -e 'using Pkg; Pkg.test()'
+BFL_FULL_TESTS=1 julia --project=. -e 'using Pkg; Pkg.test()'
 ```
+
+For a quicker local run, reduce compilation time with
+``Pkg.test(julia_args=`-O0`)`` after `using Pkg`. This runs the same
+regression tests. Use normal optimisation for performance measurements.
+
+[Release notes](CHANGELOG.md) · [MIT licence](LICENSE)
