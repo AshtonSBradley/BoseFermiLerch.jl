@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0
 
 The public API consists of `bose(z, s[, b])`, `fermi(z, s[, b])` and
 `lerch(z, s, a[, b])`. All accept `rtol` as a keyword. Existing positional
