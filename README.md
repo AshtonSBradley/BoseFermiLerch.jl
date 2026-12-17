@@ -147,7 +147,7 @@ for domains, derivations and validation commands.
 
 ## Accuracy and speed
 
-![Relative error against high-precision quadrature and median runtime of the public Bose function versus the contour method.](examples/figures/near-unity.png)
+![Relative error against high-precision quadrature and median evaluation time for direct quadrature (dashed) and the Robinson expansion used by bose (solid).](examples/figures/near-unity.png)
 
 For $s=1/2,3/2,5/2$ and $1-z=10^{-2},10^{-3},10^{-4},10^{-5}$,
 the largest observed relative error in `bose` was $2.03\times10^{-16}$
