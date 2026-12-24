@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.1.0
+
+### Endpoint convention
+
+- `bose`, `fermi` and `lerch` accept a new `endpoint` keyword. The default
+  `:continuation` preserves the 1.0 zeta values for orders between zero
+  and one. Use `:integral` for the divergent gas integral at zero cutoff.
+  For example, `bose(1, 0.5; endpoint=:integral)` returns `Inf`.
+  Positive cutoffs are unaffected.
+
+### Numerical changes
+
+- Evaluate common integer and half-integer Bose orders near a small
+  positive cutoff using precomputed coefficients. At order two, a shifted
+  dilogarithm handles fugacities on either side of unity.
+- Avoid cancellation near positive integer orders in the complete Robinson
+  expansion. Use logarithmically spaced quadrature near the endpoint.
+- Evaluate the order-one gas integrals with stable logarithms at nonzero
+  cutoffs. Simplify the order-two series using the closed form of the
+  incomplete gamma function.
+
+### Validation
+
+- Add independent reference checks for cutoff transitions, near-integer
+  orders, complex conjugate pairs and degenerate Fermi gases.
+- Report errors, timings and allocations together for 547 inputs. Extend
+  the optional speed checks to 26 cases.
+
+Julia 1.10 remains the minimum supported version. No dependencies were added.
+
 ## 1.0.0
 
 The public API consists of `bose(z, s[, b])`, `fermi(z, s[, b])` and

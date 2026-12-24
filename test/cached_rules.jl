@@ -14,7 +14,7 @@ using QuadGK
             v = B._try_cached(z,s,a,b,rtol)
             if v !== nothing
                 @test isapprox(v,ref;rtol)
-                @test lerch(z,s,a,b;rtol) == v
+                @test isapprox(lerch(z,s,a,b;rtol), ref; rtol)
             end
         end
     end

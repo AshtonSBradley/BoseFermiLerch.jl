@@ -2,6 +2,18 @@ const Z1_REAL_ASYMP_MU_CUTOFF = 0.05
 const Z1_REAL_ASYMP_MINTERMS = 6
 const Z1_REAL_ASYMP_MAXTERMS = 64
 
+# Shifting t by b gives z Φ(z,2,1,b) = Li₂(exp(-d)) - b log(1-exp(-d)),
+# where d = b - log(z). For 0 < d ≤ 1/8 the first omitted term in the
+# integer expansion of Li₂ is 5d^11/(252*11!) in magnitude, below 6e-20.
+function _lerch_incomplete_order_two(z::Float64, b::Float64, d::Float64)
+    tail = evalpoly(d*d, (1/72, -1/14400, 1/1270080, -1/87091200))
+    li2 = π^2/6 + d * (log(d) - 1 + d * (-1/4 + d * tail))
+    return (li2 - b * log(-expm1(-d))) / z
+end
+
+# Separate gamma and zeta terms lose roughly log10(1/|s-n|) digits.
+_near_order_pole(s, rtol) = abs(s - round(s)) < max(1e-4, 16eps(one(s)) / rtol)
+
 """
     _near_integer_order(s::T) where {T<:Real}
 
@@ -78,7 +90,7 @@ function _should_use_complete_z1_real_asymptotic(z, s, a)
     zr = real(z)
     sr = real(s)
     zero(zr) < zr < one(zr) || return false
-    sr > zero(sr) || return false
+    zero(sr) < sr < 50 || return false
     if _has_robinson_table(zr, sr)
         return zr >= ROBINSON_Z_MIN
     end
@@ -256,6 +268,12 @@ function _bose_asymp_z1_real_stats(
 
     if is_integer_like
         return merge((mu = mu,), _polylog_z1_integer_expansion(mu, n; atol = atol, rtol = rtol, maxterms = maxterms, minterms = minterms))
+    end
+
+    # Γ(1-s) is regular at zero. Keep the expansion for small positive s.
+    if s >= 0.5 && _near_order_pole(s, rtol)
+        value = z * _cutoff_quadrature(s, one(T), zero(T), -mu, rtol)
+        return (; value, mu, nterms = 0, stop_reason = :near_integer_quadrature)
     end
 
     singular = gamma(one(T) - s) * (-mu)^(s - one(T))
