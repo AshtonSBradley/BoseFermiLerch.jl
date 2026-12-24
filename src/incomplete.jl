@@ -7,16 +7,18 @@ const _BERNOULLI_COEFFS = (1.0, -1/2, 1/12, 0., -1/720, 0., 1/30240, 0.,
 
 # Store ζ(s-k)/k! for the common Bose orders. At k=s-1 the zeta pole
 # is combined analytically with the cutoff contribution below.
-const _BOSE_CUTOFF_COEFFS = ntuple(16) do i
-    s = i/2
+_build_cutoff_coeffs() = ntuple(16) do i
+    s = i / 2
     ntuple(_CUTOFF_DEGREE + 1) do j
         k = j - 1
-        s == j ? 0.0 : zeta(s-k) / factorial(k)
+        s == j ? 0.0 : zeta(s - k) / factorial(k)
     end
 end
 
 # Cache the normalization alongside the common Bose coefficients.
-const _CUTOFF_GAMMA = ntuple(i -> gamma(i/2), 16)
+_build_cutoff_gamma() = ntuple(i -> gamma(i / 2), 16)
+const _BOSE_CUTOFF_COEFFS = _build_cutoff_coeffs()
+const _CUTOFF_GAMMA = _build_cutoff_gamma()
 
 # Shift the Hurwitz tail before evaluating at negative orders. The direct
 # large-a expansion can lose accuracy here when a is small.

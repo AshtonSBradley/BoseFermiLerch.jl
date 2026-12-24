@@ -67,7 +67,7 @@ end
     end
 end
 
-@testset "Rebuild precomputed quadrature and Robinson tables" begin
+@testset "Rebuild precomputed quadrature, Robinson and cutoff tables" begin
     B = BoseFermiLerch
     for (n, stored) in ((48, B._nodes48), (80, B._nodes80))
         nodes = B._prepared_nodes(n)
@@ -92,4 +92,15 @@ end
     @test tables == B.ROBINSON_TABLES
     @test isapprox(tables[4].coefficients[1], pi^2 / 6; rtol=2eps())
     @test tables[4].coefficients[2] == 0.0
+
+    # The two expansions share the regular zeta terms through degree 12.
+    coeffs = B._build_cutoff_coeffs()
+    scales = B._build_cutoff_gamma()
+    @test coeffs == B._BOSE_CUTOFF_COEFFS
+    @test scales == B._CUTOFF_GAMMA
+    @test all(
+        isapprox(coeffs[i][j], tables[i].coefficients[j]; rtol = 2.0e-13)
+            for i in eachindex(tables) for j in eachindex(coeffs[i])
+    )
+    @test all(isapprox(scales[i + 2], (i / 2) * scales[i]) for i in 1:(length(scales) - 2))
 end
