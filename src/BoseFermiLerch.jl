@@ -335,8 +335,10 @@ For \$z=1\$, \$y=0\$, and `ν > 1`, this reduces to the Riemann zeta function
 g_\\nu(1,0)=\\zeta(\\nu)=\\sum_{k=1}^\\infty \\frac{1}{k^\\nu}.
 ```
 For positive fugacity and `y > 0`, require `z < exp(y)`. At `y = 0, z = 1`,
-orders below one give the zeta continuation by default. Use
-`endpoint=:integral` to return `Inf` for the divergent integral.
+the default continues `zeta(ν)` in the order `ν` below one. For example,
+`bose(1, 0.5)` gives the finite part `zeta(0.5)` even though the limit as
+`z` approaches one from below is infinite. Use `endpoint=:integral` for
+the value of the improper integral.
 Order one gives `Inf` in both modes. Require `ν > 0`, `y >= 0` and `rtol > 0`.
 """
 function bose(z, s, b = 0; rtol = 1e-8, endpoint = :continuation)

@@ -19,6 +19,18 @@
     @test_throws DomainError fermi(-1.5 + 0im, 1)
 end
 
+@testset "finite part at unit fugacity" begin
+    # At the last Float64 before one, quadrature gives the full population.
+    # Subtract its divergent term in high precision to recover the endpoint.
+    z = prevfloat(1.0)
+    population = z * reference_lerch(z, 0.5, 1, 0)
+    @test isapprox(bose(z, 0.5), population; rtol = 1e-14)
+    @test bose(z, 0.5; endpoint=:integral) == bose(z, 0.5)
+    ε = -log(BigFloat(z))
+    finite_part = population - sqrt(big(π) / ε)
+    @test isapprox(bose(1, 0.5), finite_part; atol = 1e-11)
+end
+
 @testset "upper integral and cutoff transitions" begin
     for z in (FULL ? (0.999, 1 - 1e-10, prevfloat(1.0), 1.0) : (prevfloat(1.0), 1.0)),
         s in (FULL ? (0.5, 1., 1.5, 2.5) : (0.5, 1.5))

@@ -105,10 +105,21 @@ In particular $f_1(z,0)=\log(1+z)$ and $g_1(z,0)=-\log(1-z)$.
 
 ### Which endpoint value should I use?
 
-For a thermal population use `endpoint=:integral`. At unit fugacity and
-zero cutoff the Bose integrand behaves as $t^{s-2}$ near zero, so the integral
-diverges for $0<s\le1$. For $0<s<1$ the default keeps the analytic
-continuation in $s$ used in version 1.0. It is a different mathematical value.
+At unit fugacity and zero cutoff, the default `endpoint=:continuation`
+continues $g_s(1,0)=\zeta(s)$ in the order $s$ from $s>1$.
+For $0<s<1$ this gives the finite part of the
+[Robinson expansion](https://dlmf.nist.gov/25.12.E12). For example, as
+$\epsilon=-\log z$ tends to zero from above,
+
+$$
+g_{1/2}(e^{-\epsilon},0)
+=\sqrt{\frac{\pi}{\epsilon}}+\zeta(1/2)+O(\epsilon).
+$$
+
+The constant term is negative even though the population grows without
+bound as $z$ approaches one from below. For a thermal population use
+`endpoint=:integral`. At $z=1$ the integrand behaves as $t^{s-2}$ near
+zero, so the complete integral diverges for $0<s\le1$.
 
 ```julia
 bose(1, 0.5)                      # ζ(1/2) ≈ -1.46035
