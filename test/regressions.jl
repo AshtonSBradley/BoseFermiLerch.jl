@@ -31,6 +31,28 @@ end
     @test isapprox(bose(1, 0.5), finite_part; atol = 1e-11)
 end
 
+# The full grids in test_incomplete.jl already cover these regimes.
+if !FULL
+    @testset "small cutoff expansion near unit fugacity" begin
+        # A tight tolerance selects the expansion outside the cached rules.
+        # Sample the three fractional-order series, both half-integer formulas
+        # above unity, the integer limit and a nearby noninteger order.
+        for (μ, s, a, b) in (
+                (-0.1, 1.3, 1.0, 0.0001),
+                (0.02, 1.3, 1.25, 0.05),
+                (0.04, 1.3, 1.0, 0.05),
+                (0.01, 1.5, 1.0, 0.05),
+                (0.04999, 1.5, 1.0, 0.05),
+                (-0.05, 3.0, 1.0, 0.05),
+                (0.0, 1 + 1.0e-9, 1.0, 0.05),
+            )
+            z = exp(μ)
+            ref = reference_lerch(z, s, a, b)
+            @test isapprox(lerch(z, s, a, b; rtol = 1.0e-13), ref; rtol = 1.0e-12)
+        end
+    end
+end
+
 @testset "upper integral and cutoff transitions" begin
     for z in (FULL ? (0.999, 1 - 1e-10, prevfloat(1.0), 1.0) : (prevfloat(1.0), 1.0)),
         s in (FULL ? (0.5, 1., 1.5, 2.5) : (0.5, 1.5))
