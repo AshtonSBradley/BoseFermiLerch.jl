@@ -12,7 +12,7 @@ version = "1.11.0"
 deps = ["QuadGK", "SpecialFunctions"]
 path = "."
 uuid = "a6880d5c-510b-4d6a-acfa-e934188c78a6"
-version = "0.1.0"
+version = "1.1.0"
 
 [[deps.CompilerSupportLibraries_jll]]
 deps = ["Artifacts", "Libdl"]

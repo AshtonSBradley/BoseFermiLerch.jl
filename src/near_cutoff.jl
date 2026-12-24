@@ -11,13 +11,15 @@ const _zeta32 = zeta(1.5)
 _unit_bose32(b) = _zeta32 - 2sqrt(b/pi)*evalpoly(b,(2.,-1/3,1/30,0.,-1/3240))
 
 # Recover small positive distances when the two logarithms nearly cancel.
-function _pole_gap(z,b,mu)
+@inline function _pole_gap(z,b,mu)
     d = b-mu
-    if mu > 0 && abs(d) < 1e-4*b
-        return typeof(d)(BigFloat(b)-log(BigFloat(z)))
+    if mu > 0 && abs(d) < b/64
+        return _refine_gap(z,b,d)
     end
     d
 end
+
+@noinline _refine_gap(z,b,d) = typeof(d)(BigFloat(b)-log(BigFloat(z)))
 
 # J_s = integral t^(s-1)/(t-mu) dt, from b to H, for half steps.
 function _pole_moment(s,b,H,mu,gap)

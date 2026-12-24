@@ -40,9 +40,9 @@ bose(0.999999, 3/2; rtol=1e-12)
 
 | Function | Meaning |
 | --- | --- |
-| `bose(z, s, b=0; rtol=1e-8)` | Bose–Einstein integral of order $s$ |
-| `fermi(z, s, b=0; rtol=1e-8)` | Fermi–Dirac integral of order $s$ |
-| `lerch(z, s, a, b=0; rtol=1e-8)` | Lerch integral with shift $a$. Omit the cutoff for the complete function. |
+| `bose(z, s, b=0; rtol=1e-8, endpoint=:continuation)` | Bose–Einstein integral of order $s$ |
+| `fermi(z, s, b=0; rtol=1e-8, endpoint=:continuation)` | Fermi–Dirac integral of order $s$ |
+| `lerch(z, s, a, b=0; rtol=1e-8, endpoint=:continuation)` | Lerch integral with shift $a$. Omit the cutoff for the complete function. |
 
 For the gas integrals use a positive real order $s$, a nonnegative cutoff $b$ and unit shift $a=1$.
 The argument $z$ can be real or complex. A positive `rtol` controls numerical
@@ -103,6 +103,34 @@ In particular $f_1(z,0)=\log(1+z)$ and $g_1(z,0)=-\log(1-z)$.
   For negative real arguments apply the Lerch restrictions to $-z$.
   At $z=1$, $f_s(1,0)=\eta(s)$, with $\eta(1)=\log 2$.
 
+### Which endpoint value should I use?
+
+At unit fugacity and zero cutoff, the default `endpoint=:continuation`
+continues $g_s(1,0)=\zeta(s)$ in the order $s$ from $s>1$.
+For $0<s<1$ this gives the finite part of the
+[Robinson expansion](https://dlmf.nist.gov/25.12.E12). For example, as
+$\epsilon=-\log z$ tends to zero from above,
+
+$$
+g_{1/2}(e^{-\epsilon},0)
+=\sqrt{\frac{\pi}{\epsilon}}+\zeta(1/2)+O(\epsilon).
+$$
+
+The constant term is negative even though the population grows without
+bound as $z$ approaches one from below. For a thermal population use
+`endpoint=:integral`. At $z=1$ the integrand behaves as $t^{s-2}$ near
+zero, so the complete integral diverges for $0<s\le1$.
+
+```julia
+bose(1, 0.5)                      # ζ(1/2) ≈ -1.46035
+bose(1, 0.5; endpoint=:integral)  # Inf
+bose(1, 0.5, 0.1)                 # Finite in either mode
+```
+
+For positive real shifts the same option applies to `lerch(1, s, a, 0)`.
+For `fermi(-1, s, 0)` the divergent value is `-Inf`. Positive Fermi
+fugacities are unaffected.
+
 ### Complex arguments
 
 ```julia
@@ -131,9 +159,9 @@ The other main cases are summarised below.
 
 | Regime | Evaluation |
 | --- | --- |
-| Complete Bose or unit-shift Lerch | Precomputed Robinson coefficients for Float64 orders $1/2,1,\ldots,4$ at $e^{-1}\le z<1$. Other positive orders use the expansion for $0<-\log z\le0.05$. |
+| Complete Bose or unit-shift Lerch | Precomputed Robinson coefficients for Float64 orders $1/2,1,\ldots,4$ at $e^{-1}\le z<1$. Other positive orders below 50 use the expansion for $0<-\log z\le0.05$ or quadrature near an integer. |
 | Real and complex fugacities in calibrated regions | Shared Gauss–Legendre nodes and weights, selected by order, shift, cutoff, fugacity and tolerance |
-| Small positive cutoff near $z=1$ | Separate the pole analytically and integrate its regular remainder |
+| Small positive cutoff near $z=1$ | [Incomplete expansion](METHODS.md#incomplete-expansion), shifted dilogarithm at order two, or split moments |
 | Other real upper tails | Adaptive integration in $u=a(t-b)$ with explicit scaling for large orders or cutoffs |
 | Large complete orders at unit shift | Leading term or log-scaled quadrature |
 | General complex arguments | Series, deformed Laplace integrals or Hankel contours with a higher-precision retry |
@@ -158,22 +186,24 @@ Exact matches are plotted at $10^{-17}$. On this grid the public call took
 ### Timings
 
 The table gives warm median times for `lerch(z, s, a, b)` at `rtol=1e-8`
-on an Intel Xeon Platinum 8573C with Julia 1.12.5 and Chairmarks 1.3.1.
+on an Apple M4 Pro with Julia 1.13.2 and Chairmarks 1.3.1.
 The real window $1<z<e^b$ is accessible because the cutoff excludes the pole.
 
 | Case | Arguments $(z,s,a,b)$ | Median (ns) |
 | --- | --- | ---: |
-| Complete | `(0.5, 2, 1, 0)` | 47.7 |
-| Complete near unity | `(0.999999, 2, 1, 0)` | 67.7 |
-| Small cutoff | `(0.5, 2, 1, 0.05)` | 119.9 |
-| Below unity | `(0.999, 2, 1, 0.05)` | 151.1 |
-| Above unity | `(1.01, 2, 1, 0.05)` | 157.6 |
-| **Real window** | `(1.5, 2, 1, 1)` | 125.3 |
-| Unit fugacity | `(1, 1.5, 1, 1e-06)` | 15.5 |
-| Near the cutoff pole | `(1.00005, 1.5, 1, 0.0001)` | 444.7 |
-| Complex fugacity | `(0.6 + 0.2im, 2, 1, 0.5)` | 156.7 |
+| Complete | `(0.5, 2, 1, 0)` | 20.1 |
+| Complete near unity | `(0.999999, 2, 1, 0)` | 18.3 |
+| Small cutoff | `(0.5, 2, 1, 0.05)` | 45.2 |
+| Below unity | `(0.999, 2, 1, 0.05)` | 22.6 |
+| Above unity | `(1.01, 2, 1, 0.05)` | 24.7 |
+| **Real window** | `(1.5, 2, 1, 1)` | 44.5 |
+| Unit fugacity | `(1, 1.5, 1, 1e-06)` | 6.7 |
+| Near the cutoff pole | `(1.00005, 1.5, 1, 0.0001)` | 42.4 |
+| Complex fugacity | `(0.6 + 0.2im, 2, 1, 0.5)` | 80.0 |
 
-See [performance checks](perf/README.md) for all cases, budgets and reproduction commands.
+The [accuracy and performance matrix](perf/README.md#accuracy-and-performance-matrix)
+compares 547 inputs against 256-bit references. It reports relative errors,
+median timings and allocation counts, with an optional TSV export.
 
 ## Examples and tests
 

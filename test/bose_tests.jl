@@ -5,9 +5,12 @@ using SpecialFunctions
 @test bose(1, 5) == zeta(5)
 @test bose(0.0, 1) == 0.0
 @test bose(0.5, 1) ≈ log(2)
+@test bose(exp(700.), 1, 750.) ≈ -log1p(-exp(-50.)) rtol = 1e-14
 if FULL
     @test bose(0.999999999, 1) ≈ -log1p(-0.999999999)
-    @test bose(1 - 1e-12, 1) ≈ -log(1e-12)
+    let z = 1 - 1e-12
+        @test bose(z, 1) ≈ -log(1 - BigFloat(z))
+    end
 end
 @test bose(0.3 + 0.2im, 1) ≈ -log1p(-(0.3 + 0.2im))
 if FULL

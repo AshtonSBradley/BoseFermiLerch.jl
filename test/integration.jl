@@ -7,7 +7,8 @@ using QuadGK: quadgk
     for (z,s,a,b) in (FULL ? cases : (first(cases),))
         cached = B._try_cached(z,s,a,b,1e-8)
         @test !isnothing(cached)
-        @test lerch(z,s,a,b) == cached
+        # A small cutoff can use the analytic expansion before the rule.
+        @test isapprox(lerch(z,s,a,b), cached; rtol=1e-8)
         @test isapprox(cached, lerch(z,s,a,b;rtol=1e-12);rtol=1e-8)
     end
     for b in (FULL ? (0.1,1.0,4.0,10.0) : (0.1,10.0))
@@ -66,7 +67,7 @@ end
     end
 end
 
-@testset "Rebuild precomputed quadrature and Robinson tables" begin
+@testset "Rebuild precomputed quadrature, Robinson and cutoff tables" begin
     B = BoseFermiLerch
     for (n, stored) in ((48, B._nodes48), (80, B._nodes80))
         nodes = B._prepared_nodes(n)
@@ -91,4 +92,15 @@ end
     @test tables == B.ROBINSON_TABLES
     @test isapprox(tables[4].coefficients[1], pi^2 / 6; rtol=2eps())
     @test tables[4].coefficients[2] == 0.0
+
+    # The two expansions share the regular zeta terms through degree 12.
+    coeffs = B._build_cutoff_coeffs()
+    scales = B._build_cutoff_gamma()
+    @test coeffs == B._BOSE_CUTOFF_COEFFS
+    @test scales == B._CUTOFF_GAMMA
+    @test all(
+        isapprox(coeffs[i][j], tables[i].coefficients[j]; rtol = 2.0e-13)
+            for i in eachindex(tables) for j in eachindex(coeffs[i])
+    )
+    @test all(isapprox(scales[i + 2], (i / 2) * scales[i]) for i in 1:(length(scales) - 2))
 end

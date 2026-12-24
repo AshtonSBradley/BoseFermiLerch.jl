@@ -1,6 +1,6 @@
 module BoseFermiLerch
 
-import SpecialFunctions: zeta, gamma, loggamma, gamma_inc
+import SpecialFunctions: zeta, gamma, loggamma, gamma_inc, digamma
 using QuadGK
 
 include("asymptotics.jl")
@@ -8,6 +8,7 @@ include("complex_lerch.jl")
 include("prepared.jl")
 include("cached_rules.jl")
 include("near_cutoff.jl")
+include("incomplete.jl")
 
 export bose, fermi, lerch
 
@@ -29,6 +30,11 @@ end
 
 function check_rtol(rtol)
     rtol > zero(rtol) || throw(ArgumentError("rtol must be positive"))
+end
+
+function check_endpoint(endpoint)
+    endpoint === :continuation || endpoint === :integral ||
+        throw(ArgumentError("endpoint must be :continuation or :integral"))
 end
 
 function series_cutoff(z, s)
@@ -78,17 +84,27 @@ function lerch_series(z, s, a, b; rtol = 1e-9, maxiter = 100_000)
     af,sf,bf = promote(float(a),float(s),float(b))
     rho = abs(float(z))*exp(-bf)
     rho < 1 || throw(ArgumentError("series requires abs(z)*exp(-b) < 1"))
+    # Compare against the entire tail, allowing for relative error in the sum.
+    threshold = rtol * (1-rho) / (1+rtol)
+    # At order two Q(2,x) = (1+x)exp(-x). Carry the decay in the
+    # geometric factor so no incomplete gamma calls occur inside the loop.
+    order_two = sf == 2
+    ratio = order_two ? z * exp(-bf) : z
     total = zero(float(z)*af)
-    zpow = one(total)
+    zpow = order_two ? one(total)*exp(-bf*af) : one(total)
     for n in 0:maxiter
         apn = af + n
-        term = zpow / apn^sf
-        if !iszero(bf)
-            term *= gamma_inc(sf,bf*apn)[2]
+        if order_two
+            term = zpow * (1 + bf*apn) / (apn*apn)
+        else
+            term = zpow / apn^sf
+            if !iszero(bf)
+                term *= gamma_inc(sf,bf*apn)[2]
+            end
         end
         total += term
-        abs(term)*rho <= rtol*(1-rho)*abs(total) && return total
-        zpow *= z
+        abs(term)*rho <= threshold*abs(total) && return total
+        zpow *= ratio
     end
 
     throw(ArgumentError("Lerch series failed to converge within $maxiter terms"))
@@ -146,7 +162,7 @@ function lerch_complete_real_integral(z, s, a; rtol = 1e-8)
 end
 
 """
-    lerch(z, s, a, b=0; rtol=1e-8)
+    lerch(z, s, a, b=0; rtol=1e-8, endpoint=:continuation)
 
 Evaluate the upper incomplete Lerch transcendent
 
@@ -159,6 +175,8 @@ For nonzero `b` continue from the horizontal ray `t = b + u`, `u ≥ 0`.
 Exclude negative real cutoffs, nonpositive integer shifts and poles on the ray
 (`z*exp(-b) ∈ [1,∞)`). At `b = 0` the function uses the complete principal
 branch, with the Hurwitz zeta value at `z = 1` away from its pole.
+For positive real shifts and real `0 < s < 1`, set `endpoint=:integral` to
+return `Inf` at `z = 1, b = 0`. The default keeps the zeta continuation.
 
 For real gas arguments the incomplete quadrature integrates the upper tail
 directly to avoid cancellation between complete and lower integrals.
@@ -166,8 +184,13 @@ The general complex evaluator uses Julia series and contour quadrature.
 For nondecaying shifts it continues individual exponential terms at a positive
 real anchor. Quadrature tolerances are numerical error estimates.
 """
-function lerch(z, s, a, b = 0; rtol = 1e-8)
+function lerch(z, s, a, b = 0; rtol = 1e-8, endpoint = :continuation)
     check_rtol(rtol)
+    check_endpoint(endpoint)
+    if endpoint === :integral && iszero(b) && z == 1 && isreal(s) &&
+       0 < real(s) <= 1 && isreal(a) && real(a) > 0
+        return oftype(float(real(s)), Inf)
+    end
     if isreal(b) && real(b) > 0 && isreal(z)
         check_branch_cut(real(z), real(b))
     end
@@ -219,6 +242,23 @@ function lerch(z, s, a, b = 0; rtol = 1e-8)
         s == 1 && return -log(-expm1(-b))
         s == 1.5 && return _unit_bose32(b)
     end
+    # Use the analytic cutoff expansion for the tabulated Bose orders.
+    # For other orders prefer a calibrated rule or the split moments
+    # when available. The expansion also covers gaps outside those tables.
+    small_cutoff = z isa Union{Float64,Int} && b isa Float64 &&
+                   s isa Union{Float64,Int} && a isa Union{Float64,Int} &&
+                   z > 0 && b <= 0.25 && s <= 16 && 0.25 <= a <= 2
+    if small_cutoff && a == 1 && s <= 8 && isinteger(2s)
+        zr = Float64(z)
+        μ = log(zr)
+        d = b - μ
+        if s == 2 && b/2 <= d <= 0.125
+            return _lerch_incomplete_order_two(zr, b, d)
+        end
+        if b <= 0.125 && abs(μ) <= 0.125
+            return _lerch_cutoff(zr, Float64(s), 1.0, b, μ, _pole_gap(zr, b, μ))
+        end
+    end
     cached = _try_cached(z,s,a,b,rtol)
     cached === nothing || return cached
 
@@ -226,6 +266,18 @@ function lerch(z, s, a, b = 0; rtol = 1e-8)
        a isa Union{Float64,Int} && b isa Float64 && 0 < b <= 0.04 &&
        0.1 <= s <= 16 && 0.5 <= a <= 5 && 0.96 <= z <= 1.05 && rtol >= 1e-12
         return _near_cutoff(Float64(z),Float64(s),Float64(a),b,rtol)
+    end
+
+    if small_cutoff && b <= 0.125
+        zr, sr, ar = Float64(z), Float64(s), Float64(a)
+        μ = log(zr)
+        if abs(μ) <= 0.125
+            d = _pole_gap(zr, b, μ)
+            if !isinteger(2sr) && _near_order_pole(sr, rtol)
+                return _cutoff_quadrature(sr, ar, b, d, rtol)
+            end
+            return _lerch_cutoff(zr, sr, ar, b, μ, d)
+        end
     end
 
     if z == one(z)
@@ -243,8 +295,27 @@ function lerch(z, s, a, b = 0; rtol = 1e-8)
     return lerch_upper_tail(real(z), s, float(a), float(b); rtol)
 end
 
+# z Φ(z,1,1,b). Near the cut the product z exp(-b) may round to one.
+function _bose_order_one(z, b)
+    check_branch_cut(z, b)
+    if b == 0
+        return -log1p(-z)
+    elseif isreal(z) && real(z) > 0
+        zr, br = promote(float(real(z)), float(b))
+        d = _pole_gap(zr, br, log(zr))
+        d < 0.5 && return -log(-expm1(-d))
+    end
+    decay = exp(-float(b))
+    # A large fugacity can keep the product normal even if exp(-b) underflows.
+    if decay < floatmin(typeof(decay))
+        half = exp(-float(b)/2)
+        return -log1p(-(z * half) * half)
+    end
+    return -log1p(-(z * decay))
+end
+
 """
-    bose(z, ν, y=0; rtol=1e-8)
+    bose(z, ν, y=0; rtol=1e-8, endpoint=:continuation)
 
 Evaluates the incomplete Bose-Einstein function
 
@@ -264,17 +335,21 @@ For \$z=1\$, \$y=0\$, and `ν > 1`, this reduces to the Riemann zeta function
 g_\\nu(1,0)=\\zeta(\\nu)=\\sum_{k=1}^\\infty \\frac{1}{k^\\nu}.
 ```
 For positive fugacity and `y > 0`, require `z < exp(y)`. At `y = 0, z = 1`,
-orders below one give analytic continuation, not a finite gas density.
-Order one gives `Inf`. Require `ν > 0`, `y >= 0` and `rtol > 0`.
+the default continues `zeta(ν)` in the order `ν` below one. For example,
+`bose(1, 0.5)` gives the finite part `zeta(0.5)` even though the limit as
+`z` approaches one from below is infinite. Use `endpoint=:integral` for
+the value of the improper integral.
+Order one gives `Inf` in both modes. Require `ν > 0`, `y >= 0` and `rtol > 0`.
 """
-function bose(z, s, b = 0; rtol = 1e-8)
+function bose(z, s, b = 0; rtol = 1e-8, endpoint = :continuation)
     check_order(s)
     check_lower_limit(b)
     check_rtol(rtol)
+    check_endpoint(endpoint)
     if z == one(z) && b == 0
-        return s == 1 ? Inf : zeta(s)
-    elseif s == one(s) && b == zero(b)
-        return -log1p(-z)
+        return s == 1 || (endpoint === :integral && s < 1) ? oftype(float(s), Inf) : zeta(s)
+    elseif s == one(s) && (iszero(b) || isreal(z))
+        return _bose_order_one(z, b)
     elseif b == zero(b) && _should_use_complete_z1_real_asymptotic(z, s, one(s))
         zr, sr, tol = promote(float(real(z)), float(real(s)), float(rtol))
         return _bose_asymp_z1_real(zr, sr; rtol = tol)
@@ -284,7 +359,7 @@ function bose(z, s, b = 0; rtol = 1e-8)
 end
 
 """
-    fermi(z, ν, y=0; rtol=1e-8)
+    fermi(z, ν, y=0; rtol=1e-8, endpoint=:continuation)
 
 Evaluates the incomplete Fermi-Dirac function
 
@@ -304,16 +379,18 @@ For \$z=1\$, \$y=0\$, this becomes the Dirichlet eta function
 f_\\nu(1,0)=\\eta(\\nu)=(1-2^{1-\\nu})\\zeta(\\nu).
 ```
 Positive fugacity is unrestricted. Require `ν > 0`, `y >= 0` and `rtol > 0`.
-The product for the eta function at order one is interpreted as its limit, `log(2)`.
+At `z = -1, y = 0` and `0 < ν < 1`, `endpoint=:integral` returns `-Inf`
+instead of the continued value. The product for the eta function at order one is interpreted as its limit, `log(2)`.
 """
-function fermi(z, s, b = 0; rtol = 1e-8)
+function fermi(z, s, b = 0; rtol = 1e-8, endpoint = :continuation)
     check_order(s)
     check_lower_limit(b)
     check_rtol(rtol)
-    if s == one(s) && b == zero(b)
-        return log1p(z)
+    check_endpoint(endpoint)
+    if s == one(s) && (iszero(b) || isreal(z))
+        return -_bose_order_one(-float(z), b)
     end
-    return z * lerch(-z, s, 1.0, b; rtol = rtol)
+    return z * lerch(-z, s, 1.0, b; rtol, endpoint)
 end
 
 end

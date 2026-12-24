@@ -11,6 +11,8 @@ if FULL
 end
 
 @test fermi(1, 1) ≈ log(2)
+@test fermi(UInt(1), 1) ≈ log(2)
+@test fermi(exp(700.), 1, 750.) ≈ log1p(exp(-50.)) rtol = 1e-14
 @test fermi(1, 2) ≈ pi^2 / 12
 @test fermi(-0.999999999999, 1) ≈ log1p(-0.999999999999)
 @test fermi(0.999999999, 1) ≈ log1p(0.999999999)
@@ -25,16 +27,20 @@ end
 @test_throws ArgumentError fermi(0.5, 2; rtol = 0)
 @test_throws ArgumentError fermi(0.5, 2; rtol = -1e-8)
 
-fd_ref(s, z; rtol = 1e-8) = z * quadgk(t -> exp(-t) * t^(s - 1) / ((1 + z * exp(-t)) * gamma(s)), 0.0, Inf; rtol = rtol)[1]
-
-@test fermi(exp(30), 3 / 2) ≈ fd_ref(3 / 2, exp(30))
-@test fermi(exp(30), 5 / 2) ≈ fd_ref(5 / 2, exp(30))
-if FULL
-    @test fermi(exp(50), 3 / 2; rtol = 1e-7) ≈ fd_ref(3 / 2, exp(50); rtol = 1e-7)
-    @test fermi(exp(50), 5 / 2; rtol = 1e-7) ≈ fd_ref(5 / 2, exp(50); rtol = 1e-7)
-    @test fermi(exp(20), 3 / 2; rtol = 1e-7) ≈ fd_ref(3 / 2, exp(20); rtol = 1e-7)
-    @test fermi(exp(20), 5 / 2; rtol = 1e-7) ≈ fd_ref(5 / 2, exp(20); rtol = 1e-7)
-    @test fermi(exp(30), 3 / 2, 0.1; rtol = 1e-7) ≈ exp(30) * lerch(-exp(30), 3 / 2, 1, 0.1; rtol = 1e-7)
+@testset "degenerate Fermi gas with and without a cutoff" begin
+    for μ in (FULL ? (10, 20, 25, 30, 40, 50) : (30, 50)), s in (1., 1.5, 2.5)
+        z = exp(μ)
+        complete = fermi(z, s)
+        @test isapprox(complete, z * reference_lerch(-z, s, 1, 0); rtol = 1e-8)
+        ref = z * reference_lerch(-z, s, 1, 0.1)
+        for tol in (1e-7, 1e-8)
+            value = fermi(z, s, 0.1; rtol = tol)
+            @test isapprox(value, ref; rtol = tol)
+            @test 0 < value < complete
+        end
+    end
+    @test isapprox(fermi(exp(50), 1, 0.1), 49.9; rtol = 1e-14)
+    @test isapprox(fermi(1., 1., 40.), log1p(exp(-40.)); rtol = 1e-14)
 end
 
 let a = 3 / 2

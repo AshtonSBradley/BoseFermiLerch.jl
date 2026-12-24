@@ -39,7 +39,7 @@ if FULL
     @test lerch(0.5, 2, 1, 0.3, rtol = 1e-10) ≈ sum(0.5^n * gamma(2, 0.3 * (n + 1)) / (n + 1)^2 for n in 0:200)
     @test lerch(0.8, 2, 1, 0.05, rtol = 1e-10) ≈ sum(0.8^n * gamma(2, 0.05 * (n + 1)) / (n + 1)^2 for n in 0:300)
     @test lerch(1.0, 2, 1, 0.3, rtol = 1e-10) ≈ sum(gamma(2, 0.3 * (n + 1)) / (n + 1)^2 for n in 0:300)
-    @test isapprox(lerch(0.999999, 2, 1, 0, rtol = 1e-10), zeta(2) / 0.999999; atol = 1e-4)
+    @test isapprox(lerch(0.999999, 2, 1, 0, rtol = 1e-10), reference_lerch(0.999999, 2, 1, 0); rtol = 1e-10)
     @test lerch(0.999, 2, 1, 0.3, rtol = 1e-9) ≈ sum(0.999^n * gamma(2, 0.3 * (n + 1)) / (n + 1)^2 for n in 0:500)
 end
 @test lerch(1.5, 2, 1, 1.0, rtol = 1e-9) ≈ sum(1.5^n * gamma(2, n + 1) / (n + 1)^2 for n in 0:500)
@@ -148,4 +148,19 @@ end
         @test isapprox(lerch(z, s, 1.25, 0.0; rtol=1e-12), ref; rtol=1e-10)
     end
     @test_throws ArgumentError BoseFermiLerch.lerch_series(0.9, 2, 1.0, 0.0; maxiter=1)
+end
+
+@testset "incomplete order two near unity" begin
+    # Independent upper integral on both sides of z = 1, including the
+    # d = 1/8 endpoint and the transition back to direct integration.
+    for (z, b) in ((0.999, 0.05), (1.0, 0.05), (1.01, 0.05), (1.0, 0.125),
+                   (prevfloat(1.0), 1e-12), (exp(0.02499), 0.05), (exp(0.02501), 0.05))
+        zb = BigFloat(z)
+        ref = quadgk(t -> t / (exp(t) - zb), BigFloat(b), big"1.0", big"16.0", Inf;
+                     order = 21, rtol = big"1e-22")[1]
+        tol = z > exp(b/2) ? 1e-12 : 2e-15
+        @test isapprox(lerch(z, 2.0, 1.0, b; rtol = 1e-13), ref; rtol = tol)
+        @test isapprox(bose(z, 2, b; rtol = 1e-13), zb * ref; rtol = tol)
+    end
+    @test_throws DomainError lerch(exp(0.05), 2, 1, 0.05)
 end
