@@ -48,6 +48,33 @@ For the gas integrals use a positive real order $s$, a nonnegative cutoff $b$ an
 The argument $z$ can be real or complex. A positive `rtol` controls numerical
 stopping criteria. It does not bound the final relative error in every regime.
 
+## Polylogarithms
+
+For the complete function use the conventional **order first** argument order.
+
+```julia
+polylog(3/2, 0.9)                # Li_s(z) = z * lerch(z, s, 1)
+polylog(2, 2 + 1e-10im)         # Approach the cut from above
+p = prepare_polylog(1.3 + 0.7im; rtol=1e-12)
+p.([0.3, 0.95, -2, 2 + 0.5im])
+```
+
+Both interfaces use double precision inputs and default to `rtol=1e-12`.
+The principal branch excludes real arguments above one. At one the result
+is the zeta continuation, with infinity at order one. The tolerance is a
+numerical target, not a rigorous error bound.
+
+The scalar evaluator shares tables for half-step orders from 0.5 to 4 and
+caches the last other order and tolerance per Julia task. Keep explicit
+plans when interleaving several orders. Plan construction can dominate
+one-off evaluations. No extra package dependency is required.
+
+For −1 ≤ Re(s) ≤ 8 and |Im(s)| ≤ 3 the plan uses a defining series for
+|z| ≤ 0.5 and a Robinson expansion for |log(z)| ≤ 3.6 outside that disk.
+Integer orders use the logarithmic limit. A cancellation estimate, orders
+close to positive integers and arguments outside these windows can trigger
+the general Lerch evaluator. Some elementary orders use closed forms.
+
 ## Quantum gases above an energy cutoff
 
 For a uniform, single-component ideal gas in three dimensions, write
