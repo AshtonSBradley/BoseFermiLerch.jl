@@ -9,8 +9,9 @@ include("prepared.jl")
 include("cached_rules.jl")
 include("near_cutoff.jl")
 include("incomplete.jl")
+include("polylog.jl")
 
-export bose, fermi, lerch
+export bose, fermi, lerch, polylog, prepare_polylog
 
 lerch_int(t, z, s, a) = exp(-a * t) * t^(s - 1) / ((1 - z * exp(-t)) * gamma(s))
 
