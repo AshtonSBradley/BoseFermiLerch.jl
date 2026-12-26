@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+### Polylogarithms
+
+- Adds `polylog(s, z)` for real and complex orders and arguments. The order comes first.
+- Adds `prepare_polylog(s)` for repeated evaluations at fixed order. For example, `p = prepare_polylog(1.5)` creates a plan that can be called as `p(0.9)`.
+- Uses precomputed series and Robinson expansions with a Lerch contour fallback. Both interfaces use double precision and default to `rtol=1e-12`.
+
+The existing Bose, Fermi and Lerch interfaces are unchanged. Julia 1.10 remains the minimum supported version. No new dependencies are required.
+
 ## 1.1.0
 
 ### Endpoint convention
